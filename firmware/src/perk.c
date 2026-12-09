@@ -434,11 +434,12 @@ static int8_t black_pat(uint32_t k) { return k == BK_A ? 0 : k == BK_B ? 1 : k =
 
 static uint32_t key_t0[NKEY];
 static uint8_t key_long[NKEY], key_off[NKEY], key_turned[NKEY];
+static uint8_t key_trk[NKEY];                   /* (the track a step key was pressed on: let go on another, nothing) */
 
 static void step_down(uint32_t k, uint32_t s)
 {
     uint8_t *st = &P.step[edit_pat][sel_trk][s];
-    key_long[k] = 0; key_turned[k] = 0;
+    key_long[k] = 0; key_turned[k] = 0; key_trk[k] = sel_trk;
     held_step = (int8_t)s;
     if (*st & ST_ON) key_off[k] = 1;            /* on: off when let go (unless held for the accent or turned) */
     else { *st = ST_ON; key_off[k] = 0; }
@@ -452,7 +453,7 @@ static void step_hold(uint32_t k, uint32_t s)
 }
 static void step_up(uint32_t k, uint32_t s)
 {
-    if (key_off[k] && !key_turned[k]) P.step[edit_pat][sel_trk][s] = 0;
+    if (key_off[k] && !key_turned[k] && key_trk[k] == sel_trk) P.step[edit_pat][sel_trk][s] = 0;
     key_off[k] = 0;
     if (held_step == (int8_t)s) held_step = -1;
 }
