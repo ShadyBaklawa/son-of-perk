@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Son of Perk: the master section, on the mono mix.
+ *
+ *   DELAY   a bucket-brigade-style echo: SHORT (1 .. 60 ms: chorus, flange, slapback) or LONG (40 ms .. 1 s), the
+ *           time glides when it changes (a tape / BBD pitch bend), saturating feedback (it can run away, softly),
+ *           DARK or BRIGHT repeats, its own sine LFO on the time. Fed by each voice's SEND; LEVEL is its return.
+ *   COMP    a peak compressor: THRESH, AMOUNT (0: off .. a limiter), RELEASE, GAIN (make-up)
+ *   MASTER  DRIVE (soft clip, 0: none), VOLUME. The output is mono, on both channels. */
+
+#define POOL __attribute__((section(".pool")))
+#define DL_LEN 45056u                           /* ~1.02 s */
+static int16_t dl_buf[DL_LEN] POOL;
+static struct {
+    uint32_t w, lph;                            /* write index; the LFO's phase */
+    int32_t t_q8, lp, hp;                       /* the read time now (frames Q8, gliding); the loop's tone filters */
+    int32_t cenv, cgain;                        /* compressor: the level it follows, the gain now (Q15) */
+} D = {.cgain = 32767};
+
+static uint32_t dl_target_q8(void)              /* frames, Q8 */
+{
+    uint32_t x = P.fx[FX_DTIME], lo, hi;
+    if (P.fx[FX_DRANGE]) { lo = 1764u; hi = 44100u; } else { lo = 44u; hi = 2646u; }
+    return (lo + (hi - lo) * x * x / 16129u) << 8;
+}
+
+static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t n)
+{
+    uint32_t i, fb = P.fx[FX_DFB], ret = P.fx[FX_DRET], depth = P.fx[FX_DDEPTH];
+    int32_t fbq = (int32_t)(fb * 290u);         /* 0 .. ~1.12 */
+    int32_t retq = (int32_t)(ret * ret * 32767u / 16129u);
+    int32_t tone = P.fx[FX_DTONE] ? 26000 : 9000;   /* the loop's low pass: BRIGHT / DARK */
+    uint32_t lfo_inc = 2000u + (uint32_t)P.fx[FX_DRATE] * P.fx[FX_DRATE] * 59u;   /* ~0.02 .. 10 Hz */
+    int32_t target = (int32_t)dl_target_q8();
+    int32_t mdepth = (int32_t)(((uint32_t)target >> 8) * depth / 400u + depth * 3u);   /* frames */
+    /* compressor */
+    uint32_t thr = P.fx[FX_CTHR], amt = P.fx[FX_CAMT];
+    int32_t thrq = 1200 + (int32_t)(thr * thr * 31000u / 16129u);
+    uint32_t rel_k = 32767u - (40u + (127u - P.fx[FX_CREL]) * 6u);   /* per sample, Q15 */
+    int32_t make = 32767 + (int32_t)P.fx[FX_CGAIN] * 520;   /* up to ~3x */
+    uint32_t md = P.fx[FX_MDRIVE];
+    int32_t mdg = 256 + (int32_t)(md * md * 10u * 256u / 16129u);
+    int32_t vol = (int32_t)((uint32_t)P.fx[FX_VOL] * P.fx[FX_VOL] * 32767u / 16129u);
+    int32_t want = 32767;
+
+    for (i = 0; i < n; i++) {
+        int32_t x = mix[i], d = 0;
+        /* ---- the delay */
+        if (ret || fb || send[i]) {
+            int32_t t, ti, fr, a, b;
+            uint32_t r;
+            D.t_q8 += (target - D.t_q8) >> 11;  /* the glide */
+            D.lph += lfo_inc;
+            t = D.t_q8 + ((sin15(D.lph) * mdepth) >> 7);
+            if (t < 512) t = 512;
+            if (t > (int32_t)((DL_LEN - 4u) << 8)) t = (int32_t)((DL_LEN - 4u) << 8);
+            ti = t >> 8; fr = (t & 255) << 7;
+            r = (D.w + DL_LEN - (uint32_t)ti) % DL_LEN;
+            a = dl_buf[r]; b = dl_buf[r ? r - 1u : DL_LEN - 1u];
+            d = a + MUL15(b - a, fr);
+            D.lp += MUL15(d - D.lp, tone);      /* the repeats darker each time */
+            D.hp += (D.lp - D.hp) >> 9;         /* and no rumble */
+            {
+                int32_t in = send[i] + MUL15(D.lp - D.hp, fbq);
+                dl_buf[D.w] = (int16_t)soft15(in);
+            }
+            D.w = D.w + 1u < DL_LEN ? D.w + 1u : 0u;
+            x += MUL15(d, retq);
+        }
+        /* ---- master drive */
+        if (md) x = soft15((int32_t)(((int64_t)x * mdg) >> 8));
+        /* ---- compressor */
+        if (amt) {
+            int32_t ax = x < 0 ? -x : x;
+            if (ax > D.cenv) D.cenv += (ax - D.cenv) >> 4;   /* ~0.4 ms attack */
+            else D.cenv = (int32_t)(((int64_t)D.cenv * rel_k) >> 15);
+            if ((i & 7u) == 0u) {
+                want = 32767;
+                if (D.cenv > thrq) {
+                    int32_t full = (thrq << 15) / D.cenv;   /* a limiter's gain (32-bit: thrq < 2^16) */
+                    want = 32767 - (int32_t)(((32767 - full) * (int32_t)amt) / 127);
+                }
+            }
+            D.cgain += (want - D.cgain) >> 6;
+            x = MUL15(x, D.cgain);
+            x = (int32_t)(((int64_t)x * make) >> 15);
+        }
+        x = limit15(MUL15(x, vol));
+        out[2u * i] = x;
+        out[2u * i + 1u] = x;
+    }
+}

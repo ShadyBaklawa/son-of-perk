@@ -1,0 +1,59 @@
+# Son of Perk demo: A, B, C (V2's MOD HZ swept), D with the delay fed, the pages
+100 btn 12
+1500 shot
+7300 keys 0x8000
+7400 keys 0
+9000 shot
+14800 keys 0x40000
+14900 keys 0
+15200 keys 0x8
+15300 keys 0
+15400 enc 5 6
+15700 enc 5 6
+16000 enc 5 6
+16300 enc 5 6
+16600 enc 5 6
+16900 enc 5 6
+17200 enc 5 6
+17500 enc 5 6
+17800 enc 5 6
+18100 enc 5 6
+18400 enc 5 -6
+18700 enc 5 -6
+19000 enc 5 -6
+19300 enc 5 -6
+19600 enc 5 -6
+19900 enc 5 -6
+20200 enc 5 -6
+20500 enc 5 -6
+20800 enc 5 -6
+21100 enc 5 -6
+17500 shot
+22300 keys 0x100000
+22400 keys 0
+22500 btn 8
+22600 btn 6
+22700 enc 4 10
+22800 enc 4 10
+22900 enc 4 10
+23000 enc 4 10
+23100 enc 4 10
+23200 enc 4 10
+23300 enc 4 10
+23400 enc 4 10
+23500 enc 4 10
+23800 btn 2
+24000 enc 3 6
+24200 enc 3 6
+24400 enc 3 6
+24600 enc 3 6
+24800 enc 3 6
+25000 enc 3 6
+25200 enc 3 6
+25400 enc 3 6
+26000 shot
+26200 btn 11
+27000 shot
+27200 btn 7
+28000 shot
+30500 end

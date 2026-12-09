@@ -1,0 +1,48 @@
+# Son of Perk sound tour: each voice's 9 algorithm / mode sounds, stopped (ALGORITHM plays it)
+300 keys 0x2
+380 keys 0
+900 enc 1 -9
+1300 shot
+1600 enc 1 1
+2300 enc 1 1
+3000 enc 1 1
+3700 enc 1 1
+4400 enc 1 1
+5100 enc 1 1
+5800 enc 1 1
+6500 enc 1 1
+7200 keys 0x8
+7280 keys 0
+7800 enc 1 -9
+8500 enc 1 1
+9200 enc 1 1
+9900 enc 1 1
+10600 enc 1 1
+11300 enc 1 1
+12000 enc 1 1
+12700 enc 1 1
+13400 enc 1 1
+14100 keys 0x20
+14180 keys 0
+14700 enc 1 -9
+15100 shot
+15400 enc 1 1
+16100 enc 1 1
+16800 enc 1 1
+17500 enc 1 1
+18200 enc 1 1
+18900 enc 1 1
+19600 enc 1 1
+20300 enc 1 1
+21000 keys 0x100
+21080 keys 0
+21600 enc 1 -9
+22300 enc 1 1
+23000 enc 1 1
+23700 enc 1 1
+24400 enc 1 1
+25100 enc 1 1
+25800 enc 1 1
+26500 enc 1 1
+27200 enc 1 1
+28700 end

@@ -1,0 +1,9 @@
+{
+  "what": "A four-voice drum synth: every voice has the same eight knobs (tune, decay, two shape knobs, filter, drive, send, level) and nine sounds from three algorithms: folded, wavetable and FM kicks, snares, claps, plucked strings, noise and metal. Drone mode, a BBD-style delay and a compressor.",
+  "kinds": [
+    "groove"
+  ],
+  "image": "docs/screen.png",
+  "color": "#FFE23C",
+  "sounds": "own"
+}
