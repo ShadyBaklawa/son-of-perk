@@ -35,6 +35,8 @@ typedef struct {
     int32_t ks_z;
     uint8_t q[NVP];                             /* the knobs as they sound now: the voice's, a step's lock, the LFO */
     uint8_t lk[NKNOB];                          /* the last step's locks (NOLOCK: none) */
+    int32_t qs[NKNOB];                          /* the eight knobs gliding, Q16 */
+    uint8_t qok;
     int32_t vel;                                /* the hit's level, Q15 */
 } voice_t;
 static voice_t V[NTRK];
@@ -42,18 +44,26 @@ static int16_t ks_buf[KS_LEN];                  /* V3's string */
 static volatile uint8_t hit_flash[NTRK];        /* the screen: a voice was struck */
 static volatile int32_t lfo_now;                /* the LFO now, Q15 (perk_seq.c), and its master level */
 
-/* the knobs as they sound: the voice's own, or the last step's lock; then the LFO on the one it moves */
+/* the knobs as they sound: the voice's own, or the last step's lock; GLIDE eases the eight knobs toward that; then
+ * the LFO, at each knob's own depth */
 static void voice_eff(uint32_t v)
 {
     voice_t *o = &V[v];
     const uint8_t *src = P.vp[v];
-    uint32_t i, d = src[VP_LDEST];
-    for (i = 0; i < NVP; i++) o->q[i] = src[i];
-    for (i = 0; i < NKNOB; i++) if (o->lk[i] != NOLOCK) o->q[i] = o->lk[i];
-    if (d >= 1u && d <= NKNOB && src[VP_LDEPTH] && lfo_now) {
-        int32_t x = (int32_t)o->q[d - 1u] + ((lfo_now * (int32_t)src[VP_LDEPTH]) >> 16);   /* up to +-64 */
-        o->q[d - 1u] = (uint8_t)clampi(x, 0, d - 1u == VP_DECAY ? 126 : 127);
+    uint32_t i, g = P.glide;
+    int32_t k16 = 30 + (int32_t)((127u - (g > 127u ? 127u : g)) * (127u - (g > 127u ? 127u : g)) * (127u - (g > 127u ? 127u : g)) / 32u);
+    for (i = NKNOB; i < NVP; i++) o->q[i] = src[i];
+    for (i = 0; i < NKNOB; i++) {
+        int32_t tv = (int32_t)(o->lk[i] != NOLOCK ? o->lk[i] : src[i]) << 16;
+        if (!g || !o->qok) o->qs[i] = tv;
+        else o->qs[i] += (int32_t)(((int64_t)(tv - o->qs[i]) * k16) >> 16);
+        o->q[i] = (uint8_t)clampi((o->qs[i] + 32768) >> 16, 0, 127);
+        if (lfo_now && P.ldep[v][i] && P.ldep[v][i] != LDEP_0) {
+            int32_t x = (int32_t)o->q[i] + ((lfo_now * ((int32_t)P.ldep[v][i] - (int32_t)LDEP_0)) >> 15);   /* up to +-63 */
+            o->q[i] = (uint8_t)clampi(x, 0, i == VP_DECAY ? 126 : 127);
+        }
     }
+    o->qok = 1;
 }
 
 static const int16_t TUNE_LO[NTRK] = {22, 34, 40, 64};   /* TUNE 0..127 spans 4 octaves from here (MIDI notes) */

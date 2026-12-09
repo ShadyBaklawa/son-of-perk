@@ -24,7 +24,7 @@ check("hold: step 3 on and accented (white top)", row(b, 2)[:5] == ".#X.X", row(
 m = px(shot(1500), 2, 4)
 check("ENV mutes V3: its steps grey", abs(m[0] - m[1]) < 20 and abs(m[1] - m[2]) < 20, str(m))
 c = shot(1900)
-check("SEQ K1: V3 12 steps long (13..16 dark)", max(px(c, 2, 12)) < 30 and on(c, 2, 4), row(c, 2))
+check("SEQ K2: V3 12 steps long (13..16 dark)", max(px(c, 2, 12)) < 30 and on(c, 2, 4), row(c, 2))
 d = shot(2300)
 check("A held + D: D is a copy of A (the top line says D)", row(d, 2)[:5] == ".#X.X" and row(d, 0) == row(shot(1900), 0), row(d, 2))
 check("tap after SAVE changed the pattern", row(shot(2650), 2)[0] == "#", row(shot(2650), 2))
@@ -39,5 +39,33 @@ check("a step held on SOUND + K1: a lock (a yellow corner), the step still on", 
 def top_msg(im): return sum(1 for x in range(140, 340) for y in range(4, 30) if (lambda c: c[0] > 200 and c[1] > 180 and c[2] < 120)(im.getpixel((x, y))))
 check("SEL + HOME: a kit's name on top", top_msg(shot(4300)) > 30, str(top_msg(shot(4300))))
 check("SEL + FX: FX OFF on top", top_msg(shot(4600)) > 30, str(top_msg(shot(4600))))
+sys.exit(0 if ok else 1)
+PY
+# part 2 (tests/scripts/ui2.txt): the MIDI out goes to the run's output
+rm -f build/host/perk-*.png
+sh tests/run_host.sh tests/scripts/ui2.txt > build/host/ui2.log
+python3 - <<'PY'
+import sys
+from PIL import Image
+GRID_Y, ROW_H = 52, 34
+def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")
+def px(im, t, s): return im.getpixel((2 * (8 + s * 14 + 6), 2 * (GRID_Y + t * ROW_H + 16)))
+def on(im, t, s): return max(px(im, t, s)) > 120
+def n_on(im, t): return sum(on(im, t, s) for s in range(16))
+def top_msg(im): return sum(1 for x in range(140, 340) for y in range(4, 30) if (lambda c: c[0] > 200 and c[1] > 180 and c[2] < 120)(im.getpixel((x, y))))
+log = open("build/host/ui2.log").read()
+ok = True
+def check(name, cond, got=""):
+    global ok
+    print(("ok   " if cond else "FAIL ") + name + (("  (" + str(got) + ")") if not cond else "")); ok &= bool(cond)
+check("OUT CLOCK: start and clocks go out", "MIDI out FA" in log and log.count("MIDI out F8") > 40, log.count("MIDI out F8"))
+check("OUT CLOCK: stop goes out", "MIDI out FC" in log)
+check("tap tempo: four taps 500 ms apart make it 120 (a message on top)", top_msg(shot(2100)) > 30, top_msg(shot(2100)))
+check("live recording: V2 has more steps than the demo's 5", n_on(shot(3100), 1) > 5, n_on(shot(3100), 1))
+check("bank B, key 1: editing the empty B1", n_on(shot(3600), 0) == 0 and n_on(shot(3600), 1) == 0, n_on(shot(3600), 0))
+c = shot(4100)
+check("step copy: hold step 1, press step 2: both on", on(c, 1, 0) and on(c, 1, 1) and n_on(c, 1) == 2, n_on(c, 1))
+check("SEL + K1 on SOUND: ALL VOICES", top_msg(shot(4450)) > 30, top_msg(shot(4450)))
+check("KIT page, USER 1, SAVE: saved", top_msg(shot(4750)) > 30 and "blob 0" in log, "blob 0" in log)
 sys.exit(0 if ok else 1)
 PY

@@ -83,15 +83,15 @@ static void kit_apply(project_t *p, uint32_t k)
     uint32_t t, i;
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < 11u; i++) p->vp[t][i] = K->v[t][i];
-        p->vp[t][VP_LDEST] = 0; p->vp[t][VP_LDEPTH] = 0;
+        for (i = 0; i < NKNOB; i++) p->ldep[t][i] = LDEP_0;
     }
     p->fx[FX_DTIME] = K->dtime; p->fx[FX_DRET] = K->dret; p->fx[FX_DRANGE] = K->drange;
 }
 
 static void proj_default(project_t *p, uint32_t slot)
 {
-    /* the demo: A four to the floor, B broken, C rolling, D sparse. x on, X accent; r a ratchet x3, h every other pass */
-    static const char *const PAT[NPAT][NTRK] = {
+    /* the demo (A1..A4): four to the floor, broken, rolling, sparse. x on, X accent; r a ratchet x3, h every other pass */
+    static const char *const PAT[4][NTRK] = {
         {"X...x...X...x...", "..x...x...x..x.x", "....X.......X...", "x.x.X.x.x.x.X.xx"},
         {"X.....x...X..x..", "...x.....x....x.", "....X..x....X...", "xxXxxxXxxxXxxxXx"},
         {"X...x...X...x.x.", "x..x..x..h..x..x", "....X...x...X..r", "..X...X...X...X."},
@@ -100,13 +100,13 @@ static void proj_default(project_t *p, uint32_t slot)
     static const uint8_t FX0[NFX] = {70, 50, 1, 0,  20, 10, 70, 0,  80, 50, 60, 30,  0, 110, 0, 0,  LS_SINE, 64, 1, 0};
     uint32_t a, t, s;
     for (a = 0; a < sizeof *p; a++) ((uint8_t *)p)[a] = 0;
-    memset(p->lock, NOLOCK, sizeof p->lock);
-    for (a = 0; a < NPAT; a++)
+    for (a = 0; a < NPAT; a++) memset(p->pat[a].lock, NOLOCK, sizeof p->pat[a].lock);
+    for (a = 0; a < 4u; a++)
         for (t = 0; t < NTRK; t++)
             for (s = 0; s < NSTEP; s++) {
                 char c = PAT[a][t][s];
-                p->step[a][t][s] = (uint8_t)(c == 'x' || c == 'r' || c == 'h' ? ST_ON : c == 'X' ? (ST_ON | ST_ACC) : 0u);
-                p->xstep[a][t][s] = (uint8_t)(c == 'r' ? 2u : c == 'h' ? (C_1_2 << 3) : 0u);
+                p->pat[a].step[t][s] = (uint8_t)(c == 'x' || c == 'r' || c == 'h' ? ST_ON : c == 'X' ? (ST_ON | ST_ACC) : 0u);
+                p->pat[a].xstep[t][s] = (uint8_t)(c == 'r' ? 2u : c == 'h' ? (C_1_2 << 3) : 0u);
             }
     for (t = 0; t < NTRK; t++) { p->len[t] = 16; p->clk[t] = CLK_X1; }
     for (a = 0; a < NFX; a++) p->fx[a] = FX0[a];
@@ -120,7 +120,7 @@ static struct { uint8_t slot, ch, out, sync; uint32_t magic; } set;
 #define SET_MAGIC 0x5053u
 
 /* ======================================================================== the parameters on the screen */
-enum { F_NUM, F_DECAY, F_HZ, F_LIST, F_PCT, F_PLAIN, F_OMNI, F_DTIME, F_RAT, F_LRATE };
+enum { F_NUM, F_DECAY, F_HZ, F_LIST, F_PCT, F_PLAIN, F_OMNI, F_DTIME, F_RAT, F_LRATE, F_BIP, F_CHAIN, F_STEP, F_KIT };
 typedef struct { uint8_t *p; const char *name; int32_t min, max; uint8_t fmt; const char *const *list; } pval_t;
 
 static const char *const TRK_NAME[NTRK] = {"V1", "V2", "V3", "V4"};
@@ -134,25 +134,24 @@ static const char *const L_VCF[] = {"LP", "BP", "HP"};
 static const char *const L_ALGO_N[] = {"1", "2", "3"};
 static const char *const L_RANGE[] = {"SHORT", "LONG"};
 static const char *const L_TONE[] = {"DARK", "BRIGHT"};
-static const char *const L_OFFON[] = {"OFF", "ON"};
+static const char *const L_OUT[] = {"OFF", "NOTES", "CLOCK", "BOTH"};
 static const char *const L_SYNC[] = {"INT", "MIDI"};
-static const char *const L_CLK[NCLK] = {"/8", "/4", "/3", "/2", "x1", "x2", "x3", "x4", "x8"};
+static const char *const L_CLK[NCLK] = {"/8", "/4", "/3", "/2", "x3/4", "x1", "x3/2", "x2", "x3", "x4", "x8"};
 static const char *const L_DIR[] = {"FWD", "REV", "PING", "RND"};
 static const char *const L_GROOVE[] = {"OFF", "A", "B", "C", "RND"};
-static const char *const L_CHAIN[] = {"", "OFF", "A-B", "A-C", "A-D"};
 static const char *const L_COND[NCOND] = {"ALWAYS", "1/2", "1/3", "1/4", "1/8", "2/3", "3/4", "4/5", "7/8", "10%", "25%", "50%", "90%"};
 static const char *const L_LSHAPE[NLS] = {"SINE", "RAMP", "TRI", "PULSE", "DDSAW", "SAW", "RANDOM"};
-static const char *const L_LDEST[] = {"OFF", "TUNE", "DECAY", "P1", "P2", "CUTOFF", "DRIVE", "SEND", "LEVEL"};
+static const char *const L_KNOB[NKNOB] = {"TUNE", "DECAY", "P1", "P2", "CUTOFF", "DRIVE", "SEND", "LEVEL"};
 static const char *const L_LSYNC[] = {"FREE", "SYNC"};
 static const char *const L_LLEN[7] = {"1/8 BAR", "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
 
-static uint8_t sel_trk, edit_pat, section, page[4], rec_on;
+static uint8_t sel_trk, edit_pat, section, page[4], rec_on, rec_before, lfo_tgt, kit_sel, bank;
 static int8_t held_step = -1;                   /* a white key held: the knobs edit that step */
 enum { SEC_VOICE, SEC_FX, SEC_SEQ, SEC_GLO };
-static const uint8_t NPAGES[4] = {4, 5, 2, 1};
+static const uint8_t NPAGES[4] = {4, 5, 3, 2};
 static const char *const VOICE_PG[4] = {"SOUND", "OUT", "SWITCH", "LFO"};
 static const char *const FX_PG[5] = {"DELAY", "DELAY MOD", "COMP", "MASTER", "LFO"};
-static const char *const SEQ_PG[2] = {"TRACK", "TEMPO"};
+static const char *const SEQ_PG[3] = {"LOOP", "FEEL", "TEMPO"};
 static uint32_t cpu_pct;
 static uint8_t step_tmp;                        /* (the held step's lock as the knob found it: NOLOCK, none) */
 
@@ -186,8 +185,8 @@ static pval_t knob(uint32_t k)
             if (k == 2) return pv(&q[VP_VCF], "VCF", 0, 2, F_LIST, L_VCF);
             return pv(0, "", 0, 0, F_NUM, 0);
         default:
-            if (k == 0) return pv(&q[VP_LDEST], "LFO>", 0, 8, F_LIST, L_LDEST);
-            if (k == 1) return pv(&q[VP_LDEPTH], "DEPTH", 0, 127, F_NUM, 0);
+            if (k == 0) return pv(&lfo_tgt, "LFO>", 0, NKNOB - 1, F_LIST, L_KNOB);
+            if (k == 1) { if (!P.ldep[sel_trk][lfo_tgt]) P.ldep[sel_trk][lfo_tgt] = LDEP_0; return pv(&P.ldep[sel_trk][lfo_tgt], "DEPTH", 1, 127, F_BIP, 0); }
             return pv(0, "", 0, 0, F_NUM, 0);
         }
     case SEC_FX:
@@ -218,26 +217,36 @@ static pval_t knob(uint32_t k)
             return pv(&P.fx[FX_LLEVEL], "LEVEL", 0, 127, F_NUM, 0);
         }
     case SEC_SEQ:
-        if (page[SEC_SEQ] % 2u == 0u) {
-            if (k == 0) return pv(&P.len[sel_trk], "LENGTH", 1, 16, F_PLAIN, 0);
-            if (k == 1) return pv(&P.clk[sel_trk], "CLOCK", 0, NCLK - 1, F_LIST, L_CLK);
-            if (k == 2) return pv(&P.dir[sel_trk], "DIR", 0, 3, F_LIST, L_DIR);
-            return pv(&P.shuf[sel_trk], "SHUFFL", 0, 15, F_PLAIN, 0);
+        switch (page[SEC_SEQ] % 3u) {
+        case 0:
+            if (k == 0) return pv(&P.start[sel_trk], "START", 0, 15, F_STEP, 0);
+            if (k == 1) return pv(&P.len[sel_trk], "LENGTH", 1, 16, F_PLAIN, 0);
+            if (k == 2) return pv(&P.clk[sel_trk], "CLOCK", 0, NCLK - 1, F_LIST, L_CLK);
+            return pv(&P.dir[sel_trk], "DIR", 0, 3, F_LIST, L_DIR);
+        case 1:
+            if (k == 0) return pv(&P.shuf[sel_trk], "SHUFFL", 0, 15, F_PLAIN, 0);
+            if (k == 1) return pv(&P.groove[sel_trk], "GROOVE", 0, 4, F_LIST, L_GROOVE);
+            return pv(0, "", 0, 0, F_NUM, 0);
+        default:
+            if (k == 0) return pv(&P.bpm, "BPM", 40, 250, F_PLAIN, 0);
+            if (k == 1) return pv(&P.chain, "CHAIN", 1, NPAT, F_CHAIN, 0);
+            if (k == 2) return pv(&P.glide, "GLIDE", 0, 127, F_NUM, 0);
+            return pv(0, "", 0, 0, F_NUM, 0);
+        }
+    default:
+        if (page[SEC_GLO] % 2u) {
+            if (k == 0) return pv(&kit_sel, "KIT", 0, 2 * NKIT - 1, F_KIT, 0);
+            return pv(0, "", 0, 0, F_NUM, 0);
         }
         if (k == 0) return pv(&P.bpm, "BPM", 40, 250, F_PLAIN, 0);
-        if (k == 1) return pv(&P.groove[sel_trk], "GROOVE", 0, 4, F_LIST, L_GROOVE);
-        if (k == 2) return pv(&P.chain, "CHAIN", 1, 4, F_LIST, L_CHAIN);
-        return pv(0, "", 0, 0, F_NUM, 0);
-    default:
-        if (k == 0) return pv(&P.bpm, "BPM", 40, 250, F_PLAIN, 0);
         if (k == 1) return pv(&set.ch, "CHAN", 0, 16, F_OMNI, 0);
-        if (k == 2) return pv(&set.out, "OUT", 0, 1, F_LIST, L_OFFON);
+        if (k == 2) return pv(&set.out, "OUT", 0, 3, F_LIST, L_OUT);
         return pv(&set.sync, "SYNC", 0, 1, F_LIST, L_SYNC);
     }
 }
 
 /* a step held: what the knob edits instead (its lock, its ratchet or condition); .p 0: nothing */
-static uint8_t *step_lock(uint32_t s, uint32_t vp) { return &P.lock[edit_pat][sel_trk][s][vp]; }
+static uint8_t *step_lock(uint32_t s, uint32_t vp) { return &P.pat[edit_pat].lock[sel_trk][s][vp]; }
 static pval_t step_knob(uint32_t k, uint32_t s)
 {
     if (voice_knob_page()) {
@@ -249,7 +258,7 @@ static pval_t step_knob(uint32_t k, uint32_t s)
     }
     if (section == SEC_SEQ) {
         static uint8_t rat, cond;
-        uint8_t x = P.xstep[edit_pat][sel_trk][s];
+        uint8_t x = P.pat[edit_pat].xstep[sel_trk][s];
         if (k == 0) { rat = (uint8_t)X_RAT(x); return pv(&rat, "RATCHT", 0, 4, F_RAT, 0); }
         if (k == 1) { cond = (uint8_t)(X_COND(x) % NCOND); return pv(&cond, "COND", 0, NCOND - 1, F_LIST, L_COND); }
     }
@@ -277,6 +286,10 @@ static void fmt_val(const pval_t *v, char *d)
     case F_OMNI: if (!x) put_s(d, "OMNI"); else put_u(d, x); break;
     case F_DTIME: { uint32_t ms = (dl_target_q8() >> 8) * 10u / 441u; put_s(put_u(d, ms ? ms : 1u), "ms"); break; }
     case F_RAT: put_u(put_s(d, "x"), x + 1u); break;
+    case F_BIP: if (x == LDEP_0 || !x) put_s(d, "0"); else { *d++ = x > LDEP_0 ? '+' : '-'; put_u(d, x > LDEP_0 ? x - LDEP_0 : LDEP_0 - x); } break;
+    case F_STEP: put_u(d, x + 1u); break;
+    case F_CHAIN: if (x < 2u) put_s(d, "OFF"); else { d = put_s(d, "A1-"); *d++ = (char)('A' + (x - 1u) / 4u); *d++ = (char)('1' + (x - 1u) % 4u); *d = 0; } break;
+    case F_KIT: if (x < NKIT) put_s(d, KITS[x].name); else put_u(put_s(d, "USER "), x - NKIT + 1u); break;
     case F_LRATE:
         if (P.fx[FX_LSYNC]) put_s(d, L_LLEN[x * 7u / 128u]);
         else { uint32_t c = (9739u + x * x * 120u) * 100u / 97391u; d = put_u(d, c / 100u); *d++ = '.'; put_s(put_u(d, c / 10u % 10u), "Hz"); }
@@ -288,6 +301,7 @@ static void fmt_val(const pval_t *v, char *d)
 static char msg[24];
 static uint32_t msg_until;
 static void say(const char *s) { put_s(msg, s); msg_until = fm1_ms + 1400u; }
+static char *pat_name(char *d, uint32_t p) { *d++ = (char)('A' + p / 4u % 4u); *d++ = (char)('1' + p % 4u); *d = 0; return d; }
 
 /* ======================================================================== the screen */
 #define KNOB_Y 197
@@ -318,7 +332,7 @@ static void knob_cell(uint32_t k, const char *name, const char *val, int32_t fra
 static int step_locked(uint32_t p, uint32_t t, uint32_t s)
 {
     uint32_t i;
-    for (i = 0; i < NKNOB; i++) if (P.lock[p][t][s][i] != NOLOCK) return 1;
+    for (i = 0; i < NKNOB; i++) if (P.pat[p].lock[t][s][i] != NOLOCK) return 1;
     return 0;
 }
 
@@ -335,9 +349,9 @@ static void draw_screen(void)
         {
             char *d = put_s(a, "S");
             d = put_u(d, set.slot + 1u);
-            *d++ = ' '; *d++ = (char)('A' + (playing ? cur_pat : edit_pat));
-            if (next_pat < NPAT) { *d++ = '>'; *d++ = (char)('A' + next_pat); }
-            else if (playing && edit_pat != cur_pat) { *d++ = '/'; *d++ = (char)('A' + edit_pat); }
+            *d++ = ' '; d = pat_name(d, playing ? cur_pat : edit_pat);
+            if (next_pat < NPAT) { *d++ = '>'; d = pat_name(d, next_pat); }
+            else if (playing && edit_pat != cur_pat) { *d++ = '/'; d = pat_name(d, edit_pat); }
             *d = 0;
             cv_text(3, 0, &FONT_S, a, C_GREY);
             put_u(a, P.bpm);
@@ -348,7 +362,8 @@ static void draw_screen(void)
                 if (rec_on) d = put_s(d, "REC ");
                 if (section == SEC_VOICE) { d = put_s(d, TRK_NAME[sel_trk]); d = put_s(d, " "); d = put_s(d, VOICE_PG[page[0] % 4u]); }
                 else if (section == SEC_FX) d = put_s(d, FX_PG[page[1] % 5u]);
-                else if (section == SEC_SEQ) { d = put_s(d, SEQ_PG[page[2] % 2u]); if (page[2] % 2u == 0u) { d = put_s(d, " "); d = put_s(d, TRK_NAME[sel_trk]); } }
+                else if (section == SEC_SEQ) { d = put_s(d, SEQ_PG[page[2] % 3u]); if (page[2] % 3u < 2u) { d = put_s(d, " "); d = put_s(d, TRK_NAME[sel_trk]); } }
+                else if (page[SEC_GLO] % 2u) d = put_s(d, "KIT  SAVE / SEL+SAVE");
                 else { d = put_s(d, "GLOBAL CPU "); d = put_u(d, cpu_pct); put_s(d, "%"); }
                 cv_text(120 - text_w(&FONT_S, a) / 2, 0, &FONT_S, a, rec_on ? C_REC : section == SEC_VOICE ? tint : C_WHITE);
             }
@@ -360,7 +375,7 @@ static void draw_screen(void)
             char *d = put_s(a, TRK_NAME[sel_trk]);
             d = put_s(d, "  ");
             if (held_step >= 0) {
-                uint32_t x = P.xstep[edit_pat][sel_trk][held_step];
+                uint32_t x = P.pat[edit_pat].xstep[sel_trk][held_step];
                 d = put_s(d, "STEP "); d = put_u(d, (uint32_t)held_step + 1u);
                 if (X_RAT(x)) { d = put_s(d, "  x"); d = put_u(d, X_RAT(x) + 1u); }
                 if (X_COND(x)) { d = put_s(d, "  "); d = put_s(d, L_COND[X_COND(x) % NCOND]); }
@@ -375,18 +390,19 @@ static void draw_screen(void)
             uint32_t len = P.len[t] ? P.len[t] : 16u, sel = t == sel_trk, live = trk_live(t);
             uint16_t base = live ? TRK_COL[t] : RGB(110, 110, 110);
             if (y + ROW_H < (int32_t)y0 || y > (int32_t)y0 + 80) continue;
+#define OUT_LOOP(s) (((s) - P.start[t]) & 15u) >= len
             if (sel) cv_rect(0, y, 4, ROW_H - 6, base);
             for (s = 0; s < NSTEP; s++) {
-                uint32_t st = P.step[edit_pat][t][s], x = P.xstep[edit_pat][t][s], r;
+                uint32_t st = P.pat[edit_pat].step[t][s], x = P.pat[edit_pat].xstep[t][s], r;
                 int32_t xx = 8 + (int32_t)s * 14;
                 uint16_t c;
-                if (s >= len) c = RGB(14, 14, 16);
+                if (OUT_LOOP(s)) c = RGB(14, 14, 16);
                 else if (st & ST_ON) c = col_scale(base, sel ? 100u : 70u);
                 else c = col_scale(base, (s & 3u) == 0u ? (sel ? 30u : 20u) : (sel ? 18u : 11u));
                 if (playing && edit_pat == cur_pat && s == ui_pos[t]) c = col_mix(c, C_WHITE, 60);
                 if (sel && (int32_t)s == held_step) c = col_mix(c, C_BOLT, 50);
                 cv_rect(xx, y, 12, ROW_H - 6, c);
-                if (s >= len) continue;
+                if (OUT_LOOP(s)) continue;
                 if ((st & ST_ON) && (st & ST_ACC)) cv_rect(xx, y, 12, 4, C_WHITE);
                 for (r = 0; r < X_RAT(x); r++) cv_rect(xx + 1 + (int32_t)r * 3, y + ROW_H - 10, 2, 3, C_BLACK);
                 if (X_COND(x)) cv_rect(xx + 4, y + 11, 4, 4, C_BLACK);
@@ -416,7 +432,7 @@ static uint32_t screen_sig(void)
     uint32_t i, k;
     for (i = 0; i < NTRK * NSTEP; i++) {
         uint32_t t = i / NSTEP, s = i % NSTEP;
-        h = h * 31u + P.step[edit_pat][t][s] + P.xstep[edit_pat][t][s] * 7u + (uint32_t)step_locked(edit_pat, t, s) * 3u;
+        h = h * 31u + P.pat[edit_pat].step[t][s] + P.pat[edit_pat].xstep[t][s] * 7u + (uint32_t)step_locked(edit_pat, t, s) * 3u;
     }
     for (i = 0; i < NTRK; i++) h = h * 31u + P.len[i] + (playing ? ui_pos[i] * 1000u : 0u);
     for (i = 0; i < NVP; i++) h = h * 33u + P.vp[sel_trk][i];
@@ -428,17 +444,34 @@ static uint32_t screen_sig(void)
 /* ======================================================================== the keys */
 #define NKEY 27u
 static const int8_t KEY_STEP[NKEY] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
-enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_A = 13, BK_B = 15, BK_C = 18, BK_D = 20 };
+enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_A = 13, BK_B = 15, BK_C = 18, BK_D = 20, BK_BANK = 22 };
 static int8_t black_trk(uint32_t k) { return k == BK_V1 ? 0 : k == BK_V2 ? 1 : k == BK_V3 ? 2 : k == BK_V4 ? 3 : -1; }
-static int8_t black_pat(uint32_t k) { return k == BK_A ? 0 : k == BK_B ? 1 : k == BK_C ? 2 : k == BK_D ? 3 : -1; }
+static int8_t black_pat(uint32_t k)            /* the pattern keys: 1..4 of the bank */
+{
+    int i = k == BK_A ? 0 : k == BK_B ? 1 : k == BK_C ? 2 : k == BK_D ? 3 : -1;
+    return (int8_t)(i < 0 ? -1 : (int)bank * 4 + i);
+}
 
 static uint32_t key_t0[NKEY];
 static uint8_t key_long[NKEY], key_off[NKEY], key_turned[NKEY];
 static uint8_t key_trk[NKEY];                   /* (the track a step key was pressed on: let go on another, nothing) */
 
+static int8_t step_key(uint32_t s);
 static void step_down(uint32_t k, uint32_t s)
 {
-    uint8_t *st = &P.step[edit_pat][sel_trk][s];
+    uint8_t *st = &P.pat[edit_pat].step[sel_trk][s];
+    if (held_step >= 0 && (uint32_t)held_step != s) {   /* a step held, another pressed: copied onto it (all of it) */
+        pattern_t *pp = &P.pat[edit_pat];
+        uint32_t h = (uint32_t)held_step;
+        int8_t hk = step_key(h);
+        pp->step[sel_trk][s] = pp->step[sel_trk][h];
+        pp->xstep[sel_trk][s] = pp->xstep[sel_trk][h];
+        memcpy(pp->lock[sel_trk][s], pp->lock[sel_trk][h], NKNOB);
+        if (hk >= 0) key_turned[hk] = 1;
+        key_turned[k] = 1; key_long[k] = 1; key_off[k] = 0; key_trk[k] = sel_trk;
+        say("STEP COPIED");
+        return;
+    }
     key_long[k] = 0; key_turned[k] = 0; key_trk[k] = sel_trk;
     held_step = (int8_t)s;
     if (*st & ST_ON) key_off[k] = 1;            /* on: off when let go (unless held for the accent or turned) */
@@ -446,14 +479,14 @@ static void step_down(uint32_t k, uint32_t s)
 }
 static void step_hold(uint32_t k, uint32_t s)
 {
-    uint8_t *st = &P.step[edit_pat][sel_trk][s];
+    uint8_t *st = &P.pat[edit_pat].step[sel_trk][s];
     if (!key_long[k] && !key_turned[k] && fm1_ms - key_t0[k] > 350u) {
         key_long[k] = 1; *st = (uint8_t)(ST_ON | ((*st & ST_ACC) ^ ST_ACC)); key_off[k] = 0;
     }
 }
 static void step_up(uint32_t k, uint32_t s)
 {
-    if (key_off[k] && !key_turned[k] && key_trk[k] == sel_trk) P.step[edit_pat][sel_trk][s] = 0;
+    if (key_off[k] && !key_turned[k] && key_trk[k] == sel_trk) P.pat[edit_pat].step[sel_trk][s] = 0;
     key_off[k] = 0;
     if (held_step == (int8_t)s) held_step = -1;
 }
@@ -463,9 +496,7 @@ static uint8_t pat_held = 0xFF;
 static void select_pattern(uint32_t p)
 {
     if (pat_held < NPAT && pat_held != p) {     /* hold one, press another: copy (steps, extras, locks) */
-        memcpy(P.step[p], P.step[pat_held], sizeof P.step[p]);
-        memcpy(P.xstep[p], P.xstep[pat_held], sizeof P.xstep[p]);
-        memcpy(P.lock[p], P.lock[pat_held], sizeof P.lock[p]);
+        P.pat[p] = P.pat[pat_held];
         say("COPIED");
         edit_pat = (uint8_t)p;
         return;
@@ -475,6 +506,55 @@ static void select_pattern(uint32_t p)
     if (P.chain >= 2u) return;                  /* (the chain plays its own order) */
     if (playing) next_pat = (uint8_t)p;
     else cur_pat = (uint8_t)p;
+}
+
+/* live recording (REC, playing): a voice key or a MIDI note puts a hit on the nearest step of its track, in the
+ * pattern playing. Late in a step it goes on the next one (forward tracks), which then doesn't play it twice. */
+static void live_rec(uint32_t t, uint32_t vel)
+{
+    trk_t *k = &S.t[t];
+    uint32_t len = P.len[t] ? P.len[t] : 16u, s = k->pos;
+    if (k->frac >= Q24 / 2u && P.dir[t] == DIR_FWD) {
+        s = (P.start[t] + (k->idx + 1u >= len ? 0u : k->idx + 1u)) & 15u;
+        k->skip = 1;
+    }
+    P.pat[cur_pat % NPAT].step[t][s] = (uint8_t)(ST_ON | (vel >= 110u ? ST_ACC : 0u));
+}
+
+/* ARP: tap tempo (the average of the last taps, a new count after 2 s) */
+static uint32_t tap_t, tap_n, tap_sum;
+static void tap_tempo(void)
+{
+    uint32_t dt = fm1_ms - tap_t;
+    char m[24];
+    tap_t = fm1_ms;
+    if (dt > 2000u || dt < 120u) { tap_n = 0; tap_sum = 0; say("TAP"); return; }
+    tap_sum += dt; tap_n++;
+    if (tap_n > 4u) { tap_sum = tap_sum * 3u / 4u; tap_n = 3u; }   /* (the last few count) */
+    P.bpm = (uint8_t)clampi((int32_t)(60000u * tap_n / tap_sum), 40, 250);
+    put_u(put_s(m, "TAP "), P.bpm); say(m);
+}
+
+/* the KIT page: SAVE keeps the four voices (and the master section) as a user kit; SEL + SAVE loads the kit chosen */
+static void kit_save(void)
+{
+    static ukit_t u;
+    char m[24];
+    if (kit_sel < NKIT) { say("PICK A USER KIT"); return; }
+    memcpy(u.vp, P.vp, sizeof u.vp); memcpy(u.ldep, P.ldep, sizeof u.ldep); memcpy(u.fx, P.fx, sizeof u.fx);
+    u.magic = KIT_MAGIC;
+    if (blob_save(kit_sel - NKIT, &u, sizeof u)) say("SAVE FAILED");
+    else { put_u(put_s(m, "SAVED USER "), kit_sel - NKIT + 1u); say(m); }
+}
+static void kit_load(void)
+{
+    static ukit_t u;
+    char m[24];
+    memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1;
+    if (kit_sel < NKIT) { kit_apply(&P, kit_sel); kit_cur = kit_sel; put_s(put_s(m, "KIT "), KITS[kit_sel].name); say(m); return; }
+    if (blob_load(kit_sel - NKIT, &u, sizeof u) || u.magic != KIT_MAGIC) { say("EMPTY KIT"); return; }
+    memcpy(P.vp, u.vp, sizeof u.vp); memcpy(P.ldep, u.ldep, sizeof u.ldep); memcpy(P.fx, u.fx, sizeof u.fx);
+    put_u(put_s(m, "LOADED USER "), kit_sel - NKIT + 1u); say(m);
 }
 
 /* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive), again while they are
@@ -491,10 +571,12 @@ static void fx_all_off(void)
 
 /* ======================================================================== MIDI, tempo, storage */
 static uint32_t clk_n, clk_t0, ext_x10, ext_last, ext_run;
+static int8_t nudge;                            /* SEL + OCT- / OCT+ held: 4 % slower / faster */
 static void set_tempo(void)
 {
     uint32_t x10 = (set.sync && ext_x10 && fm1_ms - ext_last < 500u) ? ext_x10 : (uint32_t)P.bpm * 10u;
     if (x10 < 200u) x10 = 200u;
+    if (nudge && !(set.sync && ext_run)) x10 = x10 * (uint32_t)(100 + nudge * 4) / 100u;
     tempo_inc = x10 * 253624u / 100000u;        /* 4 * 2^24 / (60 * 44100) = 25.3624 per BPM; x10 */
     if (ext_run && fm1_ms - ext_last > 500u) ext_run = 0;
     ext_lock = (uint8_t)(set.sync && ext_run);
@@ -519,10 +601,8 @@ static void midi_in(void)
         if (set.sync && st == 0xFCu) { ext_run = 0; stop_req = 1; continue; }
         if (set.ch && (st & 15u) != set.ch - 1u) continue;
         if (ty == 0x90u && d2) {                /* notes: the voices; the velocity is the level */
-            if (d1 >= 36u && d1 <= 39u) trig_push(d1 - 36u, d2);
-            else if (d1 == 35u) trig_push(0, d2);
-            else if (d1 == 40u) trig_push(2, d2);
-            else if (d1 == 42u || d1 == 44u || d1 == 46u) trig_push(3, d2);
+            int t = d1 >= 36u && d1 <= 39u ? (int)d1 - 36 : d1 == 35u ? 0 : d1 == 40u ? 2 : (d1 == 42u || d1 == 44u || d1 == 46u) ? 3 : -1;
+            if (t >= 0) { trig_push((uint32_t)t, d2); if (rec_on && playing) live_rec((uint32_t)t, d2); }
         } else if (ty == 0xB0u && d1 >= 16u && d1 < 16u + NTRK * NKNOB) {   /* CC 16..47: V1's eight knobs, V2's, ... */
             P.vp[(d1 - 16u) / NKNOB][(d1 - 16u) % NKNOB] = (uint8_t)(d2 > 127u ? 127u : d2);
         }
@@ -533,7 +613,7 @@ static void app_idle(void) { if (idle_ok) midi_in(); }
 static int proj_load(uint32_t slot)
 {
     static project_t t;
-    if (blob_load(slot, &t, sizeof t) || t.magic != PROJ_MAGIC) return -1;
+    if (slot_load(slot, &t, sizeof t) || t.magic != PROJ_MAGIC) return -1;
     P = t;
     return 0;
 }
@@ -576,6 +656,13 @@ static void encoders(void)
     for (k = 0; k < 4u; k++) {
         pval_t v;
         if ((e = fm1_enc_take(ENC_KNOB1 + k)) == 0) continue;
+        if ((fm1_in.buttons >> BTN_REC & 1u) && voice_knob_page()) {   /* REC held + a knob: that knob's locks cleared */
+            uint32_t s2, vp = knob_vp(k);
+            for (s2 = 0; s2 < NSTEP; s2++) P.pat[edit_pat].lock[sel_trk][s2][vp] = NOLOCK;
+            rec_on = rec_before;                /* (the press wasn't a REC on / off) */
+            say("KNOB CLEARED");
+            continue;
+        }
         if (held_step >= 0) {                   /* a step held: its lock, ratchet or condition */
             uint32_t s = (uint32_t)held_step;
             int8_t kk = step_key(s);
@@ -584,12 +671,12 @@ static void encoders(void)
                 uint8_t *l = step_lock(s, knob_vp(k)), base = P.vp[sel_trk][knob_vp(k)];
                 int32_t x = (*l == NOLOCK ? base : *l) + e * ((e > 1 || e < -1) ? 3 : 1);
                 *l = (uint8_t)clampi(x, 0, 127);
-                P.step[edit_pat][sel_trk][s] |= ST_ON;
+                P.pat[edit_pat].step[sel_trk][s] |= ST_ON;
             } else if (section == SEC_SEQ && k < 2u) {
-                uint8_t *x = &P.xstep[edit_pat][sel_trk][s];
+                uint8_t *x = &P.pat[edit_pat].xstep[sel_trk][s];
                 if (k == 0) *x = (uint8_t)((*x & ~7u) | (uint32_t)clampi((int32_t)X_RAT(*x) + e, 0, 4));
                 else *x = (uint8_t)((*x & 7u) | (uint32_t)clampi((int32_t)(X_COND(*x) % NCOND) + e, 0, NCOND - 1) << 3);
-                P.step[edit_pat][sel_trk][s] |= ST_ON;
+                P.pat[edit_pat].step[sel_trk][s] |= ST_ON;
             }
             continue;
         }
@@ -597,9 +684,15 @@ static void encoders(void)
         if (!v.p) continue;
         if ((e > 1 || e < -1) && v.max - v.min > 40) e *= 3;   /* fast: bigger steps */
         if (rec_on && playing && voice_knob_page()) {   /* REC: into the step playing now, as a lock */
-            uint8_t *l = &P.lock[cur_pat][sel_trk][ui_pos[sel_trk]][knob_vp(k)];
+            uint8_t *l = &P.pat[cur_pat].lock[sel_trk][ui_pos[sel_trk]][knob_vp(k)];
             *l = (uint8_t)clampi((int32_t)(*l == NOLOCK ? *v.p : *l) + e, 0, 127);
             V[sel_trk].lk[knob_vp(k)] = *l;     /* (heard now) */
+            continue;
+        }
+        if ((fm1_in.buttons >> BTN_SEL & 1u) && section == SEC_VOICE && page[SEC_VOICE] % 4u <= 2u) {
+            uint32_t t, idx = (uint32_t)(v.p - P.vp[sel_trk]);   /* SEL + a knob: the same knob of every voice, by as much */
+            for (t = 0; t < NTRK; t++) P.vp[t][idx] = (uint8_t)clampi((int32_t)P.vp[t][idx] + e, v.min, v.max);
+            say("ALL VOICES");
             continue;
         }
         *v.p = (uint8_t)clampi((int32_t)*v.p + e, v.min, v.max);
@@ -636,7 +729,9 @@ static void app_main(void)
                     sel_trk = (uint8_t)black_trk(k);
                     held_step = -1;
                     if (!playing) trig_push(sel_trk, 100);   /* stopped: hear it */
+                    else if (rec_on) { trig_push(sel_trk, 100); live_rec(sel_trk, 100); }   /* REC: play it into the track */
                 } else if (black_pat(k) >= 0) select_pattern((uint32_t)black_pat(k));
+                else if (k == BK_BANK) { char m[12]; bank = (uint8_t)((bank + 1u) % NBANK); m[0] = 'B'; m[1] = 'A'; m[2] = 'N'; m[3] = 'K'; m[4] = ' '; m[5] = (char)('A' + bank); m[6] = 0; say(m); }
             }
             if ((keys >> k & 1u) && st >= 0) step_hold(k, (uint32_t)st);
             if (up >> k & 1u) {
@@ -648,7 +743,12 @@ static void app_main(void)
         /* ---- buttons */
         b = fm1_input_edges(&rel);
         back = (fm1_in.buttons >> BTN_SEL) & 1u;
-        if (b & (1u << BTN_PLAY)) { ext_run = 0; if (playing) { stop_req = 1; rec_on = 0; } else play_req = 1; }
+        if (b & (1u << BTN_PLAY)) {
+            ext_run = 0;
+            if (back && playing) { play_req = 1; say("RESET"); }   /* SEL + PLAY: back to the start, playing on */
+            else if (playing) { stop_req = 1; rec_on = 0; } else play_req = 1;
+        }
+        if (b & (1u << BTN_ARP)) tap_tempo();
         if (b & (1u << BTN_HOME)) {
             if (back) {                         /* SEL + HOME: the next kit (the voices before kept for SEL + GLO) */
                 char m[24];
@@ -668,28 +768,32 @@ static void app_main(void)
                 say("KIT SWAPPED");
             } else section_button(SEC_GLO, back);
         }
-        if (b & (1u << BTN_OCT_DOWN)) { sel_trk = (uint8_t)((sel_trk + NTRK - 1u) % NTRK); held_step = -1; }
-        if (b & (1u << BTN_OCT_UP)) { sel_trk = (uint8_t)((sel_trk + 1u) % NTRK); held_step = -1; }
+        if ((b & (1u << BTN_OCT_DOWN)) && !back) { sel_trk = (uint8_t)((sel_trk + NTRK - 1u) % NTRK); held_step = -1; }
+        if ((b & (1u << BTN_OCT_UP)) && !back) { sel_trk = (uint8_t)((sel_trk + 1u) % NTRK); held_step = -1; }
+        nudge = !back ? 0 : (fm1_in.buttons >> BTN_OCT_DOWN & 1u) ? -1 : (fm1_in.buttons >> BTN_OCT_UP & 1u) ? 1 : 0;   /* SEL + OCT: nudge */
         if (b & (1u << BTN_ENV)) { P.mute ^= (uint8_t)(1u << sel_trk); say(P.mute >> sel_trk & 1u ? "MUTE" : "UNMUTE"); }
         if (b & (1u << BTN_LFO)) { P.solo ^= (uint8_t)(1u << sel_trk); say(P.solo >> sel_trk & 1u ? "SOLO" : "SOLO OFF"); }
         if (b & (1u << BTN_REC)) {
             if (held_step >= 0) {               /* a step held + REC: its locks, ratchet and condition cleared */
                 int8_t kk = step_key((uint32_t)held_step);
-                memset(P.lock[edit_pat][sel_trk][held_step], NOLOCK, NKNOB);
-                P.xstep[edit_pat][sel_trk][held_step] = 0;
+                memset(P.pat[edit_pat].lock[sel_trk][held_step], NOLOCK, NKNOB);
+                P.pat[edit_pat].xstep[sel_trk][held_step] = 0;
                 if (kk >= 0) key_turned[kk] = 1;
                 say("STEP CLEARED");
             } else if (back) {                  /* SEL + REC: the track's locks in this pattern cleared */
-                memset(P.lock[edit_pat][sel_trk], NOLOCK, sizeof P.lock[edit_pat][sel_trk]);
+                memset(P.pat[edit_pat].lock[sel_trk], NOLOCK, sizeof P.pat[edit_pat].lock[sel_trk]);
                 rec_on = 0;
                 say("LOCKS CLEARED");
             } else {
+                rec_before = rec_on;
                 rec_on = (uint8_t)!rec_on;
                 if (rec_on && !playing) play_req = 1;
                 say(rec_on ? "REC KNOBS" : "REC OFF");
             }
         }
-        if (b & (1u << BTN_SAVE)) {
+        if ((b & (1u << BTN_SAVE)) && section == SEC_GLO && page[SEC_GLO] % 2u) {   /* the KIT page */
+            if (back) kit_load(); else kit_save();
+        } else if (b & (1u << BTN_SAVE)) {
             char m[24];
             if (back) {
                 if (playing) say("STOP TO LOAD");
@@ -701,7 +805,7 @@ static void app_main(void)
             } else if (playing) say("STOP TO SAVE");
             else {
                 P.magic = PROJ_MAGIC;
-                if (blob_save(set.slot, &P, sizeof P)) say("SAVE FAILED");
+                if (slot_save(set.slot, &P, sizeof P)) say("SAVE FAILED");
                 else { put_u(put_s(m, "SAVED S"), set.slot + 1u); say(m); set_dirty = 1; t_set = fm1_ms; }
             }
         }
@@ -718,7 +822,20 @@ static void app_main(void)
         while (hitq_r != hitq_w) {
             uint32_t n = hitq[hitq_r % 32u], ch = set.ch ? set.ch - 1u : 9u;
             hitq_r++;
-            if (set.out) { midi_send(0x90u | ch, n, 100); midi_send(0x80u | ch, n, 0); }
+            if (set.out & 1u) { midi_send(0x90u | ch, n, 100); midi_send(0x80u | ch, n, 0); }
+        }
+        {                                       /* MIDI clock out (OUT CLOCK / BOTH): 24 a quarter, start, stop */
+            static uint32_t sent, was_playing;
+            if ((set.out & 2u) && !ext_lock) {
+                if (playing && !was_playing) { midi_send(0xFAu, 0, 0); sent = 0; }
+                if (!playing && was_playing) midi_send(0xFCu, 0, 0);
+                if (playing) {
+                    uint32_t due = gstep * 6u + (uint32_t)(((uint64_t)S.frac * 6u) >> 24) + 1u;
+                    while (sent < due && due - sent < 48u) { midi_send(0xF8u, 0, 0); sent++; }
+                    if (due - sent >= 48u) sent = due;
+                }
+            }
+            was_playing = playing;
         }
 
         /* ---- the LEDs */
@@ -727,7 +844,7 @@ static void app_main(void)
             int on = 0, glow = 0;
             if (st >= 0) {
                 s = (uint32_t)st;
-                on = (P.step[edit_pat][sel_trk][s] & ST_ON) != 0u && s < (P.len[sel_trk] ? P.len[sel_trk] : 16u);
+                on = (P.pat[edit_pat].step[sel_trk][s] & ST_ON) != 0u && ((s - P.start[sel_trk]) & 15u) < (P.len[sel_trk] ? P.len[sel_trk] : 16u);
                 if (playing && edit_pat == cur_pat && s == ui_pos[sel_trk]) on = !on;
             } else if (black_trk(k) >= 0) { on = black_trk(k) == (int8_t)sel_trk; glow = 1; }
             else if (black_pat(k) >= 0) { on = black_pat(k) == (int8_t)edit_pat; glow = black_pat(k) == (int8_t)cur_pat; }

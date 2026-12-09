@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Son of Perk: the sequencer, in the audio interrupt (a tick every 32 frames: 0.73 ms).
  *
- *   tracks     four, 16 steps each, each with its own LENGTH (1..16), CLOCK (/8 /4 /3 /2 x1 x2 x3 x4 x8 of the 16th),
+ *   tracks     four, 16 steps each, each with its own loop (START, LENGTH 1..16), CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2
+ *              x3 x4 x8 of the 16th: x3/4 and x3/2 are triplets),
  *              DIRECTION (forward, reverse, ping-pong, random) and SHUFFLE (0..15: every second step late)
  *   steps      on, accent; RATCHET 1..5 hits spread over the step; a CONDITION: odds (1/2 1/3 1/4 1/8: the first of so
  *              many passes; 2/3 3/4 4/5 7/8: all but the last) or a chance (10 25 50 90 %); up to 8 knob LOCKS
  *   GROOVE     per track: A B C (fixed level maps of the 16 steps) or RND (each hit a little softer at random)
- *   patterns   A-D; a change waits for the bar (16 16ths); CHAIN plays A, A-B, A-C or A-D in turn, a bar each
+ *   patterns   16 (A1..D4); a change waits for the bar (16 16ths); CHAIN plays the first 2..16 in turn, a bar each
  *   the LFO    one for all voices: SINE RAMP TRI PULSE DDSAW SAW RANDOM, free (0.1 .. 20 Hz) or synced (1/8 bar ..
  *              8 bars, from the bar); each voice picks a knob for it and a depth */
 
@@ -22,7 +23,8 @@ static volatile uint32_t gstep;                /* 16ths since PLAY */
 typedef struct {
     uint32_t frac, pend_at, rat_at, rat_step;   /* this track's place in its step (Q24); the ratchet's next hit */
     uint32_t n, pass;                           /* steps played; passes through the track */
-    uint8_t pos, pend, rat_left, rat_vel, rat_lk;   /* (rat_lk: the step the ratchet repeats, its locks) */
+    uint8_t pos, idx, pend, rat_left, rat_vel, rat_lk;   /* the step (START + idx); (rat_lk: the step the ratchet repeats) */
+    uint8_t skip;                               /* live recording put a hit on the next step and played it: don't again */
     int8_t ping;                                /* ping-pong: +1 / -1 */
 } trk_t;
 static struct {
@@ -31,8 +33,8 @@ static struct {
     trk_t t[NTRK];
 } S;
 
-static const uint8_t CLK_NUM[NCLK] = {1, 1, 1, 1, 1, 2, 3, 4, 8};
-static const uint8_t CLK_DEN[NCLK] = {8, 4, 3, 2, 1, 1, 1, 1, 1};
+static const uint8_t CLK_NUM[NCLK] = {1, 1, 1, 1, 3, 1, 3, 2, 3, 4, 8};
+static const uint8_t CLK_DEN[NCLK] = {8, 4, 3, 2, 4, 1, 2, 1, 1, 1, 1};
 static const uint8_t GROOVE[3][16] = {          /* level %: our own three maps */
     {100, 72, 86, 72, 100, 72, 86, 78, 100, 72, 86, 72, 100, 72, 92, 80},
     {100, 80, 70, 90, 96, 80, 70, 90, 100, 80, 70, 90, 96, 84, 76, 94},
@@ -90,12 +92,12 @@ static uint32_t step_vel(uint32_t t, uint32_t s, uint32_t st)
 static void fire_step(uint32_t t)
 {
     trk_t *k = &S.t[t];
-    uint32_t pat = cur_pat & 3u, s = k->pos, st = P.step[pat][t][s], x = P.xstep[pat][t][s];
+    uint32_t pat = cur_pat % NPAT, s = k->pos, st = P.pat[pat].step[t][s], x = P.pat[pat].xstep[t][s];
     k->rat_left = 0;
     if (!(st & ST_ON) || !trk_live(t) || !cond_ok(X_COND(x), k->pass)) return;
     k->rat_vel = (uint8_t)step_vel(t, s, st);
     k->rat_lk = (uint8_t)s;
-    voice_trigger(t, k->rat_vel, P.lock[pat][t][s]);
+    voice_trigger(t, k->rat_vel, P.pat[pat].lock[t][s]);
     hit_out(TRK_NOTE[t]);
     if (X_RAT(x)) {                             /* the ratchet: the other hits spread over the step */
         k->rat_left = (uint8_t)X_RAT(x);
@@ -104,11 +106,12 @@ static void fire_step(uint32_t t)
     }
 }
 
-/* the next position of a track */
+/* the next position of a track: idx walks its loop (0..LENGTH-1), the step is START + idx */
 static void advance(uint32_t t)
 {
     trk_t *k = &S.t[t];
-    uint32_t len = P.len[t] ? P.len[t] : 16u, p = k->pos, wrap = 0;
+    uint32_t len = P.len[t] ? P.len[t] : 16u, p = k->idx, wrap = 0;
+    if (p >= len) p = 0;
     switch (P.dir[t]) {
     case DIR_REV: p = p ? p - 1u : len - 1u; wrap = p == len - 1u; break;
     case DIR_PING:                              /* 0 1 .. len-1 .. 1 0 1 ..: a pass ends back at 0 */
@@ -117,12 +120,13 @@ static void advance(uint32_t t)
         else { if (p > 0u) p--; else { k->ping = 1; p = 1; } }
         wrap = p == 0u;
         break;
-    case DIR_RND: p = (rnd() >> 16) % len; wrap = ++k->n % len == 0u; break;
+    case DIR_RND: p = (rnd() >> 16) % len; wrap = (k->n + 1u) % len == 0u; break;
     default: p = p + 1u >= len ? 0u : p + 1u; wrap = p == 0u; break;
     }
-    if (P.dir[t] != DIR_RND) k->n++;
+    k->n++;
     if (wrap) k->pass++;
-    k->pos = (uint8_t)p;
+    k->idx = (uint8_t)p;
+    k->pos = (uint8_t)((P.start[t] + p) & 15u);
 }
 
 static void trk_reset(void)
@@ -132,7 +136,9 @@ static void trk_reset(void)
         trk_t *k = &S.t[t];
         uint32_t len = P.len[t] ? P.len[t] : 16u;
         k->frac = 0; k->pend = 1; k->pend_at = 0; k->n = 0; k->ping = 1; k->rat_left = 0;
-        k->pos = (uint8_t)(P.dir[t] == DIR_REV ? len - 1u : 0u);
+        k->idx = (uint8_t)(P.dir[t] == DIR_REV ? len - 1u : 0u);
+        k->pos = (uint8_t)((P.start[t] + k->idx) & 15u);
+        k->skip = 0;
     }
 }
 
@@ -210,12 +216,12 @@ static void seq_tick(uint32_t frames)
     for (t = 0; t < NTRK; t++) {
         trk_t *k = &S.t[t];
         uint32_t c = P.clk[t] < NCLK ? P.clk[t] : CLK_X1;
-        if (k->pend && k->frac >= k->pend_at) { k->pend = 0; fire_step(t); }
+        if (k->pend && k->frac >= k->pend_at) { k->pend = 0; if (k->skip) k->skip = 0; else fire_step(t); }
         if (k->rat_left && k->frac >= k->rat_at) {
-            uint32_t pat = cur_pat & 3u;
+            uint32_t pat = cur_pat % NPAT;
             k->rat_left--;
             k->rat_at += k->rat_step;
-            if (trk_live(t)) voice_trigger(t, k->rat_vel, P.lock[pat][t][k->rat_lk]);
+            if (trk_live(t)) voice_trigger(t, k->rat_vel, P.pat[pat].lock[t][k->rat_lk]);
         }
         k->frac += inc * CLK_NUM[c] / CLK_DEN[c];
         if (k->frac >= Q24) {
@@ -233,7 +239,7 @@ static void seq_tick(uint32_t frames)
         gstep++;
         if (gstep % 16u == 0u) {
             uint32_t np = 0xFF;
-            if (P.chain >= 2u) { S.chain_pos = (uint8_t)((S.chain_pos + 1u) % (P.chain > 4u ? 4u : P.chain)); np = S.chain_pos; }
+            if (P.chain >= 2u) { S.chain_pos = (uint8_t)((S.chain_pos + 1u) % (P.chain > NPAT ? NPAT : P.chain)); np = S.chain_pos; }
             else if (next_pat < NPAT) { np = next_pat; next_pat = 0xFF; }
             if (np < NPAT) {
                 cur_pat = (uint8_t)np;

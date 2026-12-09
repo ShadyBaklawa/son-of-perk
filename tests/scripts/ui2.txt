@@ -1,0 +1,37 @@
+# Son of Perk's panel, part 2: MIDI clock out, tap tempo, live recording, banks, step copy, SEL + knob, user kits
+200 btn 7
+300 enc 4 2
+400 btn 12
+500 btn 10
+1000 btn 10
+1500 btn 10
+2000 btn 10
+2100 shot
+2200 btn 13
+2400 keys 0x8
+2450 keys 0
+2700 keys 0x8
+2750 keys 0
+3000 btn 13
+3100 shot
+3200 keys 0x400000
+3300 keys 0
+3400 keys 0x2000
+3500 keys 0
+3600 shot
+3700 btn 12
+3800 keys 0x1
+3900 keys 0x5
+4000 keys 0
+4100 shot
+4200 btn 8
+4300 btndown 3
+4350 enc 2 -20
+4400 btnup 3
+4450 shot
+4500 btn 7
+4550 btn 7
+4600 enc 2 8
+4700 btn 9
+4750 shot
+4900 end

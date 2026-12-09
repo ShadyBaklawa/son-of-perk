@@ -1,0 +1,53 @@
+# Son of Perk: live recording of V3, V4 in 16th triplets, V2's loop moved, REC knob moves with GLIDE, tap tempo up
+100 btn 12
+3700 btn 13
+4220 keys 0x20
+4280 keys 0
+4810 keys 0x20
+4870 keys 0
+5160 keys 0x20
+5220 keys 0
+5750 keys 0x20
+5810 keys 0
+5800 btn 13
+7500 keys 0x100
+7560 keys 0
+7600 btn 11
+7700 enc 4 1
+8000 shot
+9400 keys 0x8
+9460 keys 0
+9500 enc 2 4
+9600 enc 3 -10
+9800 shot
+11000 enc 0 2
+11100 enc 4 100
+11200 shot
+11300 keys 0x2
+11360 keys 0
+11400 btn 8
+13100 btn 13
+13150 enc 2 12
+13267 enc 2 12
+13384 enc 2 -12
+13501 enc 2 -12
+13618 enc 2 12
+13735 enc 2 12
+13852 enc 2 -12
+13969 enc 2 -12
+14086 enc 2 12
+14203 enc 2 12
+14320 enc 2 -12
+14437 enc 2 -12
+14554 enc 2 12
+14671 enc 2 12
+14788 enc 2 -12
+14905 enc 2 -12
+15000 btn 13
+15100 shot
+18800 btn 10
+19229 btn 10
+19658 btn 10
+20087 btn 10
+20200 shot
+28000 end

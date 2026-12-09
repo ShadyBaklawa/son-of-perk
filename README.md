@@ -40,47 +40,61 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
 
 ## The sequencer
 
-Four tracks of 16 steps, one per voice.
+Four tracks of 16 steps, one per voice, in 16 patterns (banks A–D, four each: A1 … D4).
 
-- **Per track (SEQ, page TRACK):** LENGTH 1–16, CLOCK (/8 /4 /3 /2 x1 x2 x3 x4 x8), DIR (forward, reverse,
-  ping-pong, random), SHUFFLE 0–15.
-- **Page TEMPO:** BPM, GROOVE per track (A, B, C level maps, or RND), CHAIN (off, A-B, A-C, A-D: a bar each).
+- **SEQ, page LOOP (per track):** START (the loop's first step), LENGTH 1–16, CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2 x3
+  x4 x8; x3/4 and x3/2 are the triplet clocks), DIR (forward, reverse, ping-pong, random).
+- **Page FEEL (per track):** SHUFFLE 0–15, GROOVE (A, B, C level maps, or RND).
+- **Page TEMPO:** BPM, CHAIN (off, or patterns 1 to 2 … 16 played in order, a bar each), GLIDE (knob changes and locks
+  slide instead of jumping).
 - **Hold a step** and turn a knob:
   - on SEQ: K1 RATCHET (x1–x5 hits in the step), K2 CONDITION (odds 1/2 1/3 1/4 1/8 2/3 3/4 4/5 7/8, or a chance of
     10 / 25 / 50 / 90 %);
   - on the voice's SOUND or OUT page: the knobs **lock** that step's values (a yellow corner on the step; locked values
     show in yellow).
   - A held step + REC clears its locks, ratchet and condition.
-- **REC:** while playing, knob moves on SOUND / OUT are recorded into the steps as they pass, as locks. SEL + REC
-  clears the selected track's locks in this pattern.
-- Patterns A–D change at the bar. Hold one and press another to copy it (steps, ratchets, conditions, locks).
+  - Hold a step and press another: the first is copied onto it (hit, accent, ratchet, condition, locks).
+- **REC:** while playing, knob moves on SOUND / OUT are recorded into the steps as they pass, as locks, and the voice
+  keys (or MIDI notes) play hits into the track, on the nearest step. Hold REC and turn a knob to clear that knob's
+  locks on the track. SEL + REC clears all the track's locks in this pattern.
+- Patterns change at the bar. Hold one and press another to copy it (steps, ratchets, conditions, locks).
+- **Tempo:** ARP taps the tempo; SEL + OCT− / OCT+ held nudges it 4 % slower / faster; SEL + PLAY starts every track
+  again from its first step, still playing.
+
+## The LFO
+
+One LFO (FX, page LFO: SHAPE, RATE, SYNC to the tempo or free, LEVEL). Each voice's LFO page picks a knob (LFO>) and
+sets how far the LFO moves it, up or down (DEPTH); every one of the eight knobs can have its own depth.
 
 ## Kits
 
-Eight built-in kits: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE. **SEL + HOME** loads the next one into the
-four voices (the pattern stays); **SEL + GLO** swaps back to the voices before. Each empty project slot starts with its
-own kit.
+Eight built-in kits: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE, and eight user kits. **SEL + HOME** loads
+the next built-in kit into the four voices (the pattern stays); **SEL + GLO** swaps back to the voices before. On GLO's
+KIT page, K1 picks a kit: SAVE keeps the four voices, their LFO depths and the master section as the user kit picked,
+SEL + SAVE loads the kit picked. Each empty project slot starts with its own kit.
 
 ## The panel
 
 | | |
 | --- | --- |
 | White keys | the 16 steps of the selected track: tap on/off, hold for an accent (a white top); held, the knobs edit the step |
-| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 (select; stopped, it plays) · F#4 A · G#4 B · A#4 C · C#5 D (patterns, switched at the bar; hold one and press another to copy) |
-| PLAY | start / stop |
+| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 (select; stopped, it plays; REC on, it records) · F#4 G#4 A#4 C#5 patterns 1–4 of the bank (switched at the bar; hold one and press another to copy) · D#5 the next bank (A–D) |
+| PLAY | start / stop (SEL + PLAY: back to the start) |
 | HOME / EDIT | the voice's pages (SEL + EDIT goes back; SEL + HOME: the next kit) |
 | FX | the master section and the LFO; again for its next page (SEL + FX: every effect off) |
-| SEQ | the track's length, clock, direction, shuffle; tempo, groove, chain |
-| REC | record knob moves into the steps (SEL + REC: clear the track's locks) |
-| GLO | BPM, MIDI channel, MIDI out, sync; the CPU load (SEL + GLO: the kit before) |
+| SEQ | the track's loop (start, length, clock, direction); shuffle and groove; tempo, chain, glide |
+| REC | record knob moves and hits into the steps (held + a knob: clear that knob's locks; SEL + REC: clear the track's locks) |
+| GLO | BPM, MIDI channel, MIDI out, sync; the CPU load; the KIT page (SEL + GLO: the kit before) |
 | ALGORITHM | the selected voice's algorithm and mode |
 | SELECT / K1–K4 / PRESETS | page / values / project slot (1–8) |
 | SAVE · SEL + SAVE | save to the slot · load it (stopped) |
 | ENV · LFO | mute · solo the selected track |
-| OCT− / OCT+ | previous / next track |
+| OCT− / OCT+ | previous / next track (with SEL held: nudge the tempo) |
+| ARP | tap tempo |
+| SEL + a knob | on a voice page: the same change on all four voices |
 
 **MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's. The
-clock and start/stop are followed when SYNC is MIDI. With OUT on, every hit goes out as notes 36–39.
+clock and start/stop are followed when SYNC is MIDI. OUT sends every hit as notes 36–39 (NOTES), the MIDI clock and start / stop (CLOCK), or both.
 
 ## Install
 

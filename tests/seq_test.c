@@ -19,7 +19,7 @@ static void reset(void)
 {
     uint32_t t;
     memset(&P, 0, sizeof P);
-    memset(P.lock, NOLOCK, sizeof P.lock);
+    for (t = 0; t < NPAT; t++) memset(P.pat[t].lock, NOLOCK, sizeof P.pat[t].lock);
     for (t = 0; t < NTRK; t++) { P.len[t] = 16; P.clk[t] = CLK_X1; P.vp[t][VP_DECAY] = 20; P.vp[t][VP_LEVEL] = 100; P.vp[t][VP_CUT] = 127; }
     P.bpm = 120; P.chain = 1;
     tempo_inc = 1200u * 253624u / 100000u;
@@ -49,10 +49,10 @@ int main(void)
 {
     uint32_t s, i;
     /* every step on, one bar: 16 hits */
-    reset(); for (s = 0; s < 16u; s++) P.step[0][0][s] = ST_ON;
+    reset(); for (s = 0; s < 16u; s++) P.pat[0].step[0][s] = ST_ON;
     run16(16); check("16 steps on, one bar: 16 hits", hits[0] == 16u, hits[0]);
     /* a ratchet x3 on step 1: +2 (MIDI out sends the step once, the voice hears 3: count the voice) */
-    reset(); P.step[0][0][0] = ST_ON; P.xstep[0][0][0] = 2u;
+    reset(); P.pat[0].step[0][0] = ST_ON; P.pat[0].xstep[0][0] = 2u;
     {
         int32_t mix[32], snd[32];
         uint32_t f, trig = 0, was = 0;
@@ -65,16 +65,16 @@ int main(void)
         check("ratchet x3: the voice struck 3 times in the step", trig == 2u, (long)trig + 1);
     }
     /* condition 1/2 on step 1: over 4 bars 2 hits; 3/4: 3 of 4 */
-    reset(); P.step[0][0][0] = ST_ON; P.xstep[0][0][0] = C_1_2 << 3;
-    P.step[0][2][0] = ST_ON; P.xstep[0][2][0] = C_3_4 << 3;
+    reset(); P.pat[0].step[0][0] = ST_ON; P.pat[0].xstep[0][0] = C_1_2 << 3;
+    P.pat[0].step[2][0] = ST_ON; P.pat[0].xstep[2][0] = C_3_4 << 3;
     run16(64); check("odds 1/2: 2 of 4 passes", hits[0] == 2u, hits[0]);
     check("odds 3/4: 3 of 4 passes", hits[2] == 3u, hits[2]);
     /* a 50 % chance: about half of 64 */
-    reset(); for (s = 0; s < 16u; s++) { P.step[0][0][s] = ST_ON; P.xstep[0][0][s] = C_P50 << 3; }
+    reset(); for (s = 0; s < 16u; s++) { P.pat[0].step[0][s] = ST_ON; P.pat[0].xstep[0][s] = C_P50 << 3; }
     run16(128); check("50 %: about half of 128", hits[0] > 40u && hits[0] < 88u, hits[0]);
     /* clocks: x2 -> 32 a bar, /2 -> 8, /3 -> 5 or 6, x3 -> 48 */
-    reset(); for (s = 0; s < 16u; s++) { P.step[0][0][s] = P.step[0][1][s] = P.step[0][2][s] = P.step[0][3][s] = ST_ON; }
-    P.clk[0] = 5; P.clk[1] = 3; P.clk[2] = 2; P.clk[3] = 6;
+    reset(); for (s = 0; s < 16u; s++) { P.pat[0].step[0][s] = P.pat[0].step[1][s] = P.pat[0].step[2][s] = P.pat[0].step[3][s] = ST_ON; }
+    P.clk[0] = 7; P.clk[1] = 3; P.clk[2] = 2; P.clk[3] = 8;
     run16(16);
     check("clock x2: 32 hits a bar", hits[0] == 32u, hits[0]);
     check("clock /2: 8 hits a bar", hits[1] == 8u, hits[1]);
@@ -92,17 +92,35 @@ int main(void)
         check("RND: jumps around (at least 8 places in 2 bars)", __builtin_popcount(seen) >= 8, __builtin_popcount(seen));
     }
     /* chain A-C: A B C A, a bar each */
-    reset(); P.chain = 3; P.step[1][0][0] = ST_ON;   /* only B has a hit */
+    reset(); P.chain = 3; P.pat[1].step[0][0] = ST_ON;   /* only B has a hit */
     run16(16); check("chain: bar 1 is A (silent)", hits[0] == 0u, hits[0]);
     run16(16); check("chain: bar 2 is B (one hit)", hits[0] == 1u, hits[0]);
     run16(32); check("chain: bars 3, 4 are C, A (silent)", hits[0] == 0u, hits[0]);
     run16(16); check("chain: bar 5 is B again", hits[0] == 1u, hits[0]);
+    /* triplets: x3/2 -> 24 a bar, x3/4 -> 12 */
+    reset(); for (s = 0; s < 16u; s++) { P.pat[0].step[0][s] = P.pat[0].step[1][s] = ST_ON; }
+    P.clk[0] = 6; P.clk[1] = 4;
+    run16(16);
+    check("clock x3/2 (16th triplets): 24 hits a bar", hits[0] == 24u, hits[0]);
+    check("clock x3/4 (8th triplets): 12 hits a bar", hits[1] == 12u, hits[1]);
+    /* a loop from step 5, 4 long, on track 2: 4 5 6 7 4 5 6 7 */
+    reset(); P.start[1] = 4; P.len[1] = 4; run16(8);
+    check("START 5, LENGTH 4: steps 5..8 loop", npos >= 8 && pos_log[0] == 4 && pos_log[3] == 7 && pos_log[4] == 4, (long)pos_log[4]);
+    /* 16 patterns: the chain runs on past D */
+    reset(); P.chain = 16; P.pat[15].step[0][0] = ST_ON; run16(16 * 15);
+    check("chain of 16: D4 not yet in 15 bars", hits[0] == 0u, hits[0]);
+    run16(16); check("chain of 16: D4 plays in bar 16", hits[0] == 1u, hits[0]);
+    /* glide: a lock of TUNE 100 after 20 is reached gradually */
+    reset(); P.glide = 110; P.pat[0].step[0][0] = ST_ON; P.pat[0].step[0][4] = ST_ON; P.vp[0][VP_TUNE] = 20; P.pat[0].lock[0][4][VP_TUNE] = 100;
+    run16(4); run16(1);
+    check("GLIDE: TUNE on its way to the lock, not there at once", V[0].q[VP_TUNE] > 20u && V[0].q[VP_TUNE] < 100u, V[0].q[VP_TUNE]);
+    run16(6); check("GLIDE: there after a while", V[0].q[VP_TUNE] >= 95u, V[0].q[VP_TUNE]);
     /* a lock: step 1 locks TUNE to 100, step 2 has none */
-    reset(); P.step[0][0][0] = P.step[0][0][1] = ST_ON; P.vp[0][VP_TUNE] = 20; P.lock[0][0][0][VP_TUNE] = 100;
+    reset(); P.pat[0].step[0][0] = P.pat[0].step[0][1] = ST_ON; P.vp[0][VP_TUNE] = 20; P.pat[0].lock[0][0][VP_TUNE] = 100;
     run16(1); check("lock: step 1 plays TUNE 100", V[0].q[VP_TUNE] == 100u, V[0].q[VP_TUNE]);
     run16(1); check("no lock: step 2 plays the voice's TUNE 20", V[0].q[VP_TUNE] == 20u, V[0].q[VP_TUNE]);
     /* the LFO on V1's CUTOFF: it moves it */
-    reset(); P.vp[0][VP_CUT] = 64; P.vp[0][VP_LDEST] = 1 + VP_CUT; P.vp[0][VP_LDEPTH] = 127; P.fx[FX_LLEVEL] = 127;
+    reset(); P.vp[0][VP_CUT] = 64; P.ldep[0][VP_CUT] = 127; P.fx[FX_LLEVEL] = 127;
     P.fx[FX_LSYNC] = 1; P.fx[FX_LRATE] = 40;    /* 1/2 bar */
     {
         uint32_t lo = 255, hi = 0, k;
