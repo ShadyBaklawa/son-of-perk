@@ -17,7 +17,7 @@ static int run(uint32_t v, uint32_t algo, uint32_t mode, const uint8_t *q, int v
     memcpy(P.vp[v], q, NVP);
     P.vp[v][VP_ALGO] = (uint8_t)algo; P.vp[v][VP_MODE] = (uint8_t)mode;
     voices_render(mix, snd, 0);
-    voice_trigger(v, 1);
+    voice_trigger(v, 127, 0);
     for (b = 0; b < n; b++) {
         memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
         voices_render(mix, snd, 32);
@@ -53,7 +53,7 @@ int main(void)
         memcpy(q, Q[0], NVP); q[VP_DECAY] = 127;
         memset(V, 0, sizeof V);
         memcpy(P.vp[0], q, NVP);
-        voice_trigger(0, 1);
+        voice_trigger(0, 127, 0);
         for (b = 0; b < 44100u * 4u / 32u; b++) {
             memset(mix, 0, sizeof mix);
             voices_render(mix, snd, 32);

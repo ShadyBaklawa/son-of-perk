@@ -1,0 +1,57 @@
+# Son of Perk 0.3: REC records V1's FOLD into the steps, V2's CUTOFF on a synced LFO, step locks on V3's TUNE
+100 btn 12
+2000 btn 8
+3750 btn 13
+3800 enc 5 8
+3910 enc 5 8
+4020 enc 5 8
+4130 enc 5 8
+4240 enc 5 8
+4350 enc 5 8
+4460 enc 5 8
+4570 enc 5 8
+4680 enc 5 -8
+4790 enc 5 -8
+4900 enc 5 -8
+5010 enc 5 -8
+5120 enc 5 -8
+5230 enc 5 -8
+5340 enc 5 -8
+5450 enc 5 -8
+5700 btn 13
+5800 shot
+5900 enc 5 -60
+7600 btn 2
+7650 btn 2
+7700 btn 2
+7750 btn 2
+7800 btn 2
+7900 enc 4 0
+7950 enc 5 127
+8000 enc 2 0
+8100 shot
+8300 keys 0x8
+8380 keys 0
+8400 btn 8
+8450 btn 6
+8500 btn 6
+8550 btn 6
+8600 enc 2 5
+8700 enc 3 90
+8800 shot
+8900 btn 8
+8950 btn 6
+9000 enc 2 -60
+9100 enc 3 40
+11300 keys 0x20
+11380 keys 0
+11400 btn 8
+11500 keys 0x80
+11600 enc 2 30
+11700 shot
+11800 keys 0
+11900 keys 0x200000
+12000 enc 2 -25
+12100 keys 0
+12300 shot
+22000 end

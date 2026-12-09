@@ -11,7 +11,7 @@
 1500 shot
 1600 btn 4
 1700 btn 11
-1800 enc 4 -4
+1800 enc 2 -4
 1900 shot
 2000 keys 0x2000
 2100 keys 0x102000
@@ -25,4 +25,23 @@
 2750 btn 9
 2800 btnup 3
 2900 shot
-3000 end
+3000 keys 0x10
+3100 enc 2 2
+3200 enc 3 1
+3300 shot
+3400 keys 0
+3500 btn 8
+3600 keys 0x80
+3700 enc 2 10
+3800 shot
+3900 keys 0
+4000 shot
+4100 btndown 3
+4150 btn 8
+4200 btnup 3
+4300 shot
+4400 btndown 3
+4450 btn 2
+4500 btnup 3
+4600 shot
+4800 end

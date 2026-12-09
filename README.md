@@ -3,9 +3,8 @@
 A four-voice drum synthesizer for the **M-VAVE FM-1**. Original GPL-3.0 firmware: every sound is synthesised by its
 own code, with no samples.
 
-> **Status: 0.1 in progress, not tested on an FM-1 yet.** The voices, the master section and a simple 16-step
-> sequencer run on the computer (`tests/run_host.sh`). Coming next: per-step ratchets, odds and probability, clock
-> divide/multiply and direction per track, parameter locks and recorded knob moves, an LFO, kits and chains.
+> **Status: 0.4 in progress, not tested on an FM-1 yet.** Everything below runs on the computer
+> (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
 
@@ -18,6 +17,7 @@ Four voices sit side by side, and **every voice has the same eight knobs**:
 | SOUND (HOME) | TUNE | DECAY | P1 | P2 |
 | OUT (EDIT) | CUTOFF | DRIVE | SEND | LEVEL |
 | SWITCH (EDIT again) | ALGO | MODE | VCF (LP / BP / HP) | |
+| LFO (EDIT again) | LFO> (which knob the LFO moves) | DEPTH | | |
 
 The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 modes) and plays each one when stopped.
 **DECAY at the top turns the voice into a drone**: it stays open and the steps only restart its envelopes.
@@ -34,25 +34,52 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
 - **DELAY MOD:** its own sine LFO on the time (RATE, DEPTH), and LEVEL, the delay's return.
 - **COMP:** THRESH, AMOUNT (0 is off), RELEASE, GAIN.
 - **MASTER:** DRIVE and VOLUME.
+- **LFO:** one for all voices. SHAPE (sine, ramp, triangle, pulse, double-decay saw, saw, random), RATE (0.1–20 Hz, or
+  1/8 bar … 8 bars when synced), SYNC, LEVEL. Each voice picks the knob it moves and how much on its LFO page.
+- **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive); again: back as they were.
+
+## The sequencer
+
+Four tracks of 16 steps, one per voice.
+
+- **Per track (SEQ, page TRACK):** LENGTH 1–16, CLOCK (/8 /4 /3 /2 x1 x2 x3 x4 x8), DIR (forward, reverse,
+  ping-pong, random), SHUFFLE 0–15.
+- **Page TEMPO:** BPM, GROOVE per track (A, B, C level maps, or RND), CHAIN (off, A-B, A-C, A-D: a bar each).
+- **Hold a step** and turn a knob:
+  - on SEQ: K1 RATCHET (x1–x5 hits in the step), K2 CONDITION (odds 1/2 1/3 1/4 1/8 2/3 3/4 4/5 7/8, or a chance of
+    10 / 25 / 50 / 90 %);
+  - on the voice's SOUND or OUT page: the knobs **lock** that step's values (a yellow corner on the step; locked values
+    show in yellow).
+  - A held step + REC clears its locks, ratchet and condition.
+- **REC:** while playing, knob moves on SOUND / OUT are recorded into the steps as they pass, as locks. SEL + REC
+  clears the selected track's locks in this pattern.
+- Patterns A–D change at the bar. Hold one and press another to copy it (steps, ratchets, conditions, locks).
+
+## Kits
+
+Eight built-in kits: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE. **SEL + HOME** loads the next one into the
+four voices (the pattern stays); **SEL + GLO** swaps back to the voices before. Each empty project slot starts with its
+own kit.
 
 ## The panel
 
 | | |
 | --- | --- |
-| White keys | the 16 steps of the selected track: tap on/off, hold for an accent (a white top) |
+| White keys | the 16 steps of the selected track: tap on/off, hold for an accent (a white top); held, the knobs edit the step |
 | Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 (select; stopped, it plays) · F#4 A · G#4 B · A#4 C · C#5 D (patterns, switched at the bar; hold one and press another to copy) |
 | PLAY | start / stop |
-| HOME / EDIT | the voice's pages (SEL + EDIT goes back) |
-| FX | the master section; again for its next page |
-| SEQ | BPM, SWING, the selected track's LENGTH (1–16, each track its own) |
-| GLO | BPM, MIDI channel, MIDI out, sync; the CPU load |
+| HOME / EDIT | the voice's pages (SEL + EDIT goes back; SEL + HOME: the next kit) |
+| FX | the master section and the LFO; again for its next page (SEL + FX: every effect off) |
+| SEQ | the track's length, clock, direction, shuffle; tempo, groove, chain |
+| REC | record knob moves into the steps (SEL + REC: clear the track's locks) |
+| GLO | BPM, MIDI channel, MIDI out, sync; the CPU load (SEL + GLO: the kit before) |
 | ALGORITHM | the selected voice's algorithm and mode |
 | SELECT / K1–K4 / PRESETS | page / values / project slot (1–8) |
 | SAVE · SEL + SAVE | save to the slot · load it (stopped) |
 | ENV · LFO | mute · solo the selected track |
 | OCT− / OCT+ | previous / next track |
 
-**MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); a velocity of 100 or more is an accent. The
+**MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's. The
 clock and start/stop are followed when SYNC is MIDI. With OUT on, every hit goes out as notes 36–39.
 
 ## Install
@@ -67,7 +94,7 @@ As Dinghy: `./build.sh` (the JieLi toolchain and SDK, see `tools/get_toolchain.s
 on every push (`zvenson/fm1-build`). On the computer, with no toolchain:
 
 ```sh
-sh tests/run_host_tests.sh                 # the voices, the demo, the sound tour, the panel
+sh tests/run_host_tests.sh                 # the voices, the sequencer, the demos, the panel
 sh tests/run_host.sh tests/scripts/demo.txt   # build/host/perk.wav and the screens as PNG
 ```
 

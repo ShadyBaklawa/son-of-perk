@@ -1,0 +1,36 @@
+# Son of Perk 0.2: the sequencer. V4 hats x2 with shuffle, V2 6 steps ping-pong, a 50 % ratchet x4 on V3, a ratchet on V1, V4 groove RND, V2 /2 clock
+100 btn 12
+3800 keys 0x100
+3880 keys 0
+3900 btn 11
+4000 enc 3 1
+4100 enc 5 6
+5000 shot
+7600 keys 0x8
+7680 keys 0
+7700 enc 2 -10
+7800 enc 4 2
+9000 shot
+11300 keys 0x20
+11380 keys 0
+11400 keys 0x4000000
+11500 enc 2 3
+11600 enc 3 11
+11700 shot
+11800 keys 0
+12000 keys 0x2
+12080 keys 0
+12100 keys 0x1000000
+12200 enc 2 1
+12300 keys 0
+15000 enc 0 1
+15100 keys 0x100
+15180 keys 0
+15200 enc 3 4
+16000 shot
+19000 enc 0 1
+19100 keys 0x8
+19180 keys 0
+19200 enc 3 -1
+20000 shot
+26500 end

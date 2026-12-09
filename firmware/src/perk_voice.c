@@ -22,7 +22,7 @@ enum { A_V1FOLD, A_V1WAVE, A_V1FM, A_V2FOLD, A_V2WAVE, A_V2CPLX, A_SNARE, A_CLAP
 #define KS_LEN 2048u
 
 typedef struct {
-    uint8_t on, eng, mode, vcf, cut, acc, bursts, drone;
+    uint8_t on, eng, mode, vcf, cut, bursts, drone;
     uint32_t ph, ph2, mph[6], inc, inc2;
     uint32_t env, ek, att;                      /* amplitude Q30: attack step (0: none), decay */
     uint32_t penv, pk;                          /* pitch envelope Q30 */
@@ -33,10 +33,28 @@ typedef struct {
     svf_t f, bp;
     uint32_t ks_n, ks_i;                        /* string: its length, where we are */
     int32_t ks_z;
+    uint8_t q[NVP];                             /* the knobs as they sound now: the voice's, a step's lock, the LFO */
+    uint8_t lk[NKNOB];                          /* the last step's locks (NOLOCK: none) */
+    int32_t vel;                                /* the hit's level, Q15 */
 } voice_t;
 static voice_t V[NTRK];
 static int16_t ks_buf[KS_LEN];                  /* V3's string */
 static volatile uint8_t hit_flash[NTRK];        /* the screen: a voice was struck */
+static volatile int32_t lfo_now;                /* the LFO now, Q15 (perk_seq.c), and its master level */
+
+/* the knobs as they sound: the voice's own, or the last step's lock; then the LFO on the one it moves */
+static void voice_eff(uint32_t v)
+{
+    voice_t *o = &V[v];
+    const uint8_t *src = P.vp[v];
+    uint32_t i, d = src[VP_LDEST];
+    for (i = 0; i < NVP; i++) o->q[i] = src[i];
+    for (i = 0; i < NKNOB; i++) if (o->lk[i] != NOLOCK) o->q[i] = o->lk[i];
+    if (d >= 1u && d <= NKNOB && src[VP_LDEPTH] && lfo_now) {
+        int32_t x = (int32_t)o->q[d - 1u] + ((lfo_now * (int32_t)src[VP_LDEPTH]) >> 16);   /* up to +-64 */
+        o->q[d - 1u] = (uint8_t)clampi(x, 0, d - 1u == VP_DECAY ? 126 : 127);
+    }
+}
 
 static const int16_t TUNE_LO[NTRK] = {22, 34, 40, 64};   /* TUNE 0..127 spans 4 octaves from here (MIDI notes) */
 static const char *const ALGO_NAME[12] = {"FOLD", "WAVE", "FM", "FOLD", "WAVE", "CPLX", "SNARE", "CLAP", "STRING",
@@ -66,8 +84,11 @@ static uint32_t decay_k(uint32_t d) { return DECAY_K[d > 126u ? 126u : d]; }
 static void voice_params(uint32_t v)
 {
     voice_t *o = &V[v];
-    const uint8_t *q = P.vp[v];
-    uint32_t cut = q[VP_CUT], vcf = q[VP_VCF] > 2u ? 0u : q[VP_VCF], d = q[VP_DRIVE], lv = q[VP_LEVEL];
+    const uint8_t *q;
+    uint32_t cut, vcf, d, lv;
+    voice_eff(v);
+    q = o->q;
+    cut = q[VP_CUT]; vcf = q[VP_VCF] > 2u ? 0u : q[VP_VCF], d = q[VP_DRIVE], lv = q[VP_LEVEL];
     o->base16 = ((int32_t)TUNE_LO[v] + (int32_t)q[VP_TUNE] * 48 / 127) * 16;
     if (cut != o->cut || vcf != o->vcf) {
         svf_set(&o->f, SVF_G[cut], 24u);
@@ -86,15 +107,20 @@ static void voice_params(uint32_t v)
 }
 
 /* ---- a hit */
-static void voice_trigger(uint32_t v, uint32_t acc)
+/* vel: 0..127 (an accent 127, a plain step 100); locks: the step's knob values (0: none, as for a key or MIDI) */
+static void voice_trigger(uint32_t v, uint32_t vel, const uint8_t *locks)
 {
     voice_t *o = &V[v];
-    const uint8_t *q = P.vp[v];
-    uint32_t i, dec = q[VP_DECAY], p1 = q[VP_P1], p2 = q[VP_P2];
+    const uint8_t *q;
+    uint32_t i, dec, p1, p2;
+    for (i = 0; i < NKNOB; i++) o->lk[i] = locks ? locks[i] : NOLOCK;
+    voice_eff(v);
+    q = o->q;
+    dec = q[VP_DECAY]; p1 = q[VP_P1]; p2 = q[VP_P2];
+    o->vel = (int32_t)(vel > 127u ? 127u : vel) * 258;
     o->dc = o->last;                            /* the old sound fades out over ~1 ms: no click */
     o->eng = (uint8_t)engine_of(v, q);
     o->mode = q[VP_MODE] % 3u;
-    o->acc = (uint8_t)acc;
     o->on = 1;
     o->t = 0;
     o->ph = o->ph2 = 0;
@@ -161,7 +187,7 @@ static const uint16_t METAL_R[6] = {256, 371, 418, 539, 612, 785};   /* Q8 */
 /* one sample of a voice's source (before the filter and the drive), Q15 */
 static inline int32_t voice_src(voice_t *o, uint32_t v)
 {
-    const uint8_t *q = P.vp[v];
+    const uint8_t *q = o->q;
     int32_t p1 = q[VP_P1], p2 = q[VP_P2], x = 0;
     int32_t pe = (int32_t)(o->penv >> 15);      /* Q15 */
     int32_t ne = (int32_t)(o->nenv >> 15);
@@ -307,8 +333,7 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
         int32_t g;
         voice_params(v);
         if (!o->on && !o->dc) continue;
-        g = o->acc ? 32767 : 22000;
-        g = MUL15(g, o->lv);
+        g = MUL15(o->vel ? o->vel : 32767, o->lv);
         for (i = 0; i < n; i++) {
             int32_t x = o->on ? voice_src(o, v) : 0, y;
             /* the envelopes */

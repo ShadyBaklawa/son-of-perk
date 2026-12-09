@@ -1,0 +1,38 @@
+# Son of Perk 0.4: the eight kits (SEL + HOME every 2 bars) over the chain A-D
+100 btn 11
+200 enc 0 1
+300 enc 4 3
+400 btn 12
+3750 btndown 3
+3790 btn 8
+3830 btnup 3
+4350 shot
+7500 btndown 3
+7540 btn 8
+7580 btnup 3
+8100 shot
+11250 btndown 3
+11290 btn 8
+11330 btnup 3
+11850 shot
+15000 btndown 3
+15040 btn 8
+15080 btnup 3
+15600 shot
+18750 btndown 3
+18790 btn 8
+18830 btnup 3
+19350 shot
+22500 btndown 3
+22540 btn 8
+22580 btnup 3
+23100 shot
+26250 btndown 3
+26290 btn 8
+26330 btnup 3
+26850 shot
+30000 btndown 3
+30040 btn 8
+30080 btnup 3
+30600 shot
+33750 end

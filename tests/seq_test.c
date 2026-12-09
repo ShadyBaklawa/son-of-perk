@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Son of Perk: the sequencer: ratchets, conditions, chances, clocks, directions, the chain, locks, the LFO.
+ *   cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/seq_test tests/seq_test.c && build/host/seq_test */
+#include <stdio.h>
+#include <string.h>
+#include "perk_model.h"
+static project_t P;
+#include "perk_dsp.h"
+#include "perk_voice.c"
+#include "perk_seq.c"
+
+static int fails;
+static void check(const char *what, int ok, long got)
+{
+    printf("%s %s (%ld)\n", ok ? "ok  " : "FAIL", what, got);
+    if (!ok) fails++;
+}
+static void reset(void)
+{
+    uint32_t t;
+    memset(&P, 0, sizeof P);
+    memset(P.lock, NOLOCK, sizeof P.lock);
+    for (t = 0; t < NTRK; t++) { P.len[t] = 16; P.clk[t] = CLK_X1; P.vp[t][VP_DECAY] = 20; P.vp[t][VP_LEVEL] = 100; P.vp[t][VP_CUT] = 127; }
+    P.bpm = 120; P.chain = 1;
+    tempo_inc = 1200u * 253624u / 100000u;
+    hitq_r = hitq_w;
+    cur_pat = 0; next_pat = 0xFF;
+    play_req = 1;
+}
+/* run n 16ths; count track t's hits */
+static uint32_t hits[NTRK];
+static uint32_t pos_log[64], npos;
+static void run16(uint32_t n)
+{
+    int32_t mix[32], snd[32];
+    uint32_t frames = n * 5513u, f, last = 0xFF;
+    memset(hits, 0, sizeof hits);
+    npos = 0;
+    for (f = 0; f < frames; f += 32u) {
+        memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
+        seq_tick(32);
+        voices_render(mix, snd, 32);
+        while (hitq_r != hitq_w) { hits[hitq[hitq_r % 32u] - 36u]++; hitq_r++; }
+        if (ui_pos[1] != last && npos < 64u) { pos_log[npos++] = ui_pos[1]; last = ui_pos[1]; }
+    }
+}
+
+int main(void)
+{
+    uint32_t s, i;
+    /* every step on, one bar: 16 hits */
+    reset(); for (s = 0; s < 16u; s++) P.step[0][0][s] = ST_ON;
+    run16(16); check("16 steps on, one bar: 16 hits", hits[0] == 16u, hits[0]);
+    /* a ratchet x3 on step 1: +2 (MIDI out sends the step once, the voice hears 3: count the voice) */
+    reset(); P.step[0][0][0] = ST_ON; P.xstep[0][0][0] = 2u;
+    {
+        int32_t mix[32], snd[32];
+        uint32_t f, trig = 0, was = 0;
+        for (f = 0; f < 5513u; f += 32u) {
+            memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
+            seq_tick(32); voices_render(mix, snd, 32);
+            if (V[0].t < was) trig++;
+            was = V[0].t;
+        }
+        check("ratchet x3: the voice struck 3 times in the step", trig == 2u, (long)trig + 1);
+    }
+    /* condition 1/2 on step 1: over 4 bars 2 hits; 3/4: 3 of 4 */
+    reset(); P.step[0][0][0] = ST_ON; P.xstep[0][0][0] = C_1_2 << 3;
+    P.step[0][2][0] = ST_ON; P.xstep[0][2][0] = C_3_4 << 3;
+    run16(64); check("odds 1/2: 2 of 4 passes", hits[0] == 2u, hits[0]);
+    check("odds 3/4: 3 of 4 passes", hits[2] == 3u, hits[2]);
+    /* a 50 % chance: about half of 64 */
+    reset(); for (s = 0; s < 16u; s++) { P.step[0][0][s] = ST_ON; P.xstep[0][0][s] = C_P50 << 3; }
+    run16(128); check("50 %: about half of 128", hits[0] > 40u && hits[0] < 88u, hits[0]);
+    /* clocks: x2 -> 32 a bar, /2 -> 8, /3 -> 5 or 6, x3 -> 48 */
+    reset(); for (s = 0; s < 16u; s++) { P.step[0][0][s] = P.step[0][1][s] = P.step[0][2][s] = P.step[0][3][s] = ST_ON; }
+    P.clk[0] = 5; P.clk[1] = 3; P.clk[2] = 2; P.clk[3] = 6;
+    run16(16);
+    check("clock x2: 32 hits a bar", hits[0] == 32u, hits[0]);
+    check("clock /2: 8 hits a bar", hits[1] == 8u, hits[1]);
+    check("clock /3: 5 or 6 hits a bar", hits[2] == 5u || hits[2] == 6u, hits[2]);
+    check("clock x3: 48 hits a bar", hits[3] == 48u, hits[3]);
+    /* directions on track 2, length 4 */
+    reset(); P.len[1] = 4; P.dir[1] = DIR_REV; run16(8);
+    check("REV, length 4: 3 2 1 0 3 2 1 0", npos >= 8 && pos_log[0] == 3 && pos_log[1] == 2 && pos_log[3] == 0 && pos_log[4] == 3, (long)pos_log[1]);
+    reset(); P.len[1] = 4; P.dir[1] = DIR_PING; run16(8);
+    check("PING, length 4: 0 1 2 3 2 1 0 1", npos >= 8 && pos_log[3] == 3 && pos_log[4] == 2 && pos_log[6] == 0 && pos_log[7] == 1, (long)pos_log[4]);
+    reset(); P.len[1] = 16; P.dir[1] = DIR_RND; run16(32);
+    {
+        uint32_t seen = 0;
+        for (i = 0; i < npos; i++) seen |= 1u << pos_log[i];
+        check("RND: jumps around (at least 8 places in 2 bars)", __builtin_popcount(seen) >= 8, __builtin_popcount(seen));
+    }
+    /* chain A-C: A B C A, a bar each */
+    reset(); P.chain = 3; P.step[1][0][0] = ST_ON;   /* only B has a hit */
+    run16(16); check("chain: bar 1 is A (silent)", hits[0] == 0u, hits[0]);
+    run16(16); check("chain: bar 2 is B (one hit)", hits[0] == 1u, hits[0]);
+    run16(32); check("chain: bars 3, 4 are C, A (silent)", hits[0] == 0u, hits[0]);
+    run16(16); check("chain: bar 5 is B again", hits[0] == 1u, hits[0]);
+    /* a lock: step 1 locks TUNE to 100, step 2 has none */
+    reset(); P.step[0][0][0] = P.step[0][0][1] = ST_ON; P.vp[0][VP_TUNE] = 20; P.lock[0][0][0][VP_TUNE] = 100;
+    run16(1); check("lock: step 1 plays TUNE 100", V[0].q[VP_TUNE] == 100u, V[0].q[VP_TUNE]);
+    run16(1); check("no lock: step 2 plays the voice's TUNE 20", V[0].q[VP_TUNE] == 20u, V[0].q[VP_TUNE]);
+    /* the LFO on V1's CUTOFF: it moves it */
+    reset(); P.vp[0][VP_CUT] = 64; P.vp[0][VP_LDEST] = 1 + VP_CUT; P.vp[0][VP_LDEPTH] = 127; P.fx[FX_LLEVEL] = 127;
+    P.fx[FX_LSYNC] = 1; P.fx[FX_LRATE] = 40;    /* 1/2 bar */
+    {
+        uint32_t lo = 255, hi = 0, k;
+        int32_t mix[32], snd[32];
+        play_req = 1;
+        for (k = 0; k < 16u * 5513u / 32u; k++) {
+            seq_tick(32); voices_render(mix, snd, 32);
+            if (V[0].q[VP_CUT] < lo) lo = V[0].q[VP_CUT];
+            if (V[0].q[VP_CUT] > hi) hi = V[0].q[VP_CUT];
+        }
+        check("LFO on CUTOFF: swings about +-64", lo <= 4u && hi >= 124u, (long)(hi - lo));
+    }
+    for (i = 0; i < NLS; i++) {                 /* every shape stays in range and moves */
+        uint32_t k; int32_t lo = 99999, hi = -99999;
+        reset(); P.fx[FX_LLEVEL] = 127; P.fx[FX_LSHAPE] = (uint8_t)i; P.fx[FX_LRATE] = 100; P.fx[FX_LSYNC] = 0;
+        for (k = 0; k < 44100u / 32u; k++) { lfo_tick(32); if (lfo_now < lo) lo = lfo_now; if (lfo_now > hi) hi = lfo_now; }
+        check("an LFO shape spans most of +-1", lo < -20000 && hi > 20000, (long)i);
+    }
+    printf(fails ? "SEQ TEST FAILED (%d)\n" : "SEQ TEST PASSED\n", fails);
+    return fails != 0;
+}
