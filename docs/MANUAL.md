@@ -7,8 +7,7 @@ Son of Perk is free GPL-3.0 firmware for the **M-VAVE FM-1**. It turns the FM-1 
 and an additive bass synth, with a 5-track step sequencer. Every sound is synthesised in real time; there are no
 samples.
 
-> Version 0.9 (test builds). An earlier test build installed and ran on an FM-1; the newer features, the bass, the
-> HD-01 extras and stereo among them, are not tested on one yet.
+> Version 0.9. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-10).
 
 ---
 

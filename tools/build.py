@@ -300,7 +300,7 @@ def mmio_check():
 def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: version string X.Y (identity FM-1_846; smk37: SMK-37 Pro_96Y)")
+    ap.add_argument("--release", metavar="X.Y", help="release build: version string X.Y (identity FM-1_847; smk37: SMK-37 Pro_96Y)")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,

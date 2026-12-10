@@ -6,8 +6,8 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.9 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass, the HD-01 extras and stereo among them, are not tested on one yet.** Everything below runs on the computer
-> (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
+> **Status: 0.9. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-10).** The host tests
+> (`tests/run_host_tests.sh`) run all of it on a computer, and CI builds the FM-1 package.
 
 ![the screen](docs/screen.png)
 
