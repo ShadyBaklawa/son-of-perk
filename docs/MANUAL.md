@@ -9,6 +9,16 @@ samples.
 
 > Version 0.9. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-10).
 
+Every picture in this manual is the real screen, taken from the firmware's own source run on a computer
+(`tools/make_showcase.py`).
+
+**Contents:** [1. Quick start](#1-quick-start) · [2. The panel](#2-the-panel) · [3. The voices](#3-the-voices) ·
+[4. The master section](#4-the-master-section-fx) · [5. The sequencer](#5-the-sequencer) ·
+[6. Recording](#6-recording) · [7. Tempo and sync](#7-tempo-and-sync) · [8. Kits and projects](#8-kits-and-projects) ·
+[9. MIDI](#9-midi) · [10. The screen](#10-the-screen) · [11. What the FM-1 can't do](#11-what-the-fm-1-cant-do) ·
+[12. Install and credits](#12-install-and-credits) · [13. Quick reference](#13-quick-reference) ·
+[14. If something goes wrong](#14-if-something-goes-wrong)
+
 ---
 
 ## 1. Quick start
@@ -57,6 +67,8 @@ samples.
 
 Each of the four voices has **the same eight knobs** on two pages:
 
+<p align="center"><img src="manual/voice-sound.png" width="240" alt="V1 on its SOUND page: TUNE, DECAY, P.ENV and FOLD as drawn knobs, the step grid, the meters"> <img src="manual/voice-lfo.png" width="240" alt="V2 on its LFO page: LFO> DRIVE, DEPTH +63, PAN MID"></p>
+
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | SOUND | TUNE | DECAY | P1 | P2 |
@@ -92,6 +104,8 @@ Each of the four voices has **the same eight knobs** on two pages:
 The fifth track is a mono **additive** bass. It builds its sound from up to 32 sine partials, shapes that spectrum,
 then sends it through its own resonant filter and drive. It is an original design inspired by additive bass synths
 such as the Reaktor ensemble Lazerbass.
+
+<p align="center"><img src="manual/bass-sound.png" width="240" alt="The bass on its SOUND page: NOTE A1, DECAY, BRIGHT, LASER"> <img src="manual/bass-spect.png" width="240" alt="The bass on its SPECT page: AMOUNT, CYCLES, PEAK, MODE"></p>
 
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -134,6 +148,8 @@ such as the Reaktor ensemble Lazerbass.
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
 | BIT … MOD | see BIT below | | | |
 
+<p align="center"><img src="manual/master.png" width="240" alt="The SIGNAL PATH view: five strips into BIT, DRIVE, OUT, COMP, DELAY and LFO boxes, the MOD page"> <img src="manual/delay.png" width="240" alt="The DLY page: TIME 331 ms, FDBK, RANGE LONG, TONE DARK"></p>
+
 - **The delay** is a bucket-brigade-style echo. Its time glides when you turn it. Feedback can run away, softly.
 - **SYNC** locks the delay time to the tempo: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/2T, 1/4D,
   1/2, 1/1T, 1/2D, 1/1, 1/1D (T triplet, D dotted). The screen shows the time in ms. The longest the delay holds is
@@ -154,6 +170,8 @@ treatment; the compressor and the limiter follow the louder side.
 
 A digital destroyer on the master bus, after the delay's return and before the drive. It's an original effect,
 inspired by bit-level distortion tools such as the Reaktor ensemble Bit Designer.
+
+<p align="center"><img src="manual/bit-bits.png" width="240" alt="The BIT page: the 8 bits as boxes, ACTIVE and INVERT, the white keys toggle them"> <img src="manual/bit-stutter.png" width="240" alt="The STUT page: HOLD ON, SIZE C3, SPEED x1.0"></p>
 
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -178,6 +196,8 @@ inspired by bit-level distortion tools such as the Reaktor ensemble Bit Designer
 ## 5. The sequencer
 
 There are five tracks, one per voice and one for the bass, with 16 steps each. There are **16 patterns** in 4 banks (A1 … D4).
+
+<p align="center"><img src="manual/seq-feel.png" width="240" alt="The TELEMETRY view on SEQ > FEEL: a scope and meters per track, SHUFFLE, GROOVE, ROTATE"> <img src="manual/step-lock.png" width="240" alt="A held step: V3 STEP 5 L, its locked TUNE in amber"></p>
 
 **SEQ pages** (per track, unless noted):
 
@@ -240,6 +260,8 @@ Press **REC** to start recording. If the sequencer is stopped, it starts too.
 - With **SYNC** set to MIDI, the incoming MIDI clock and start / stop are followed.
 - With **CLOCK** set to ALWAYS (GLO > OPTIONS), the MIDI clock goes out while stopped too (OUT must send the clock).
 
+<p align="center"><img src="manual/seq-tempo.png" width="240" alt="SEQ > TEMPO: BPM 137, CHAIN OFF, GLIDE 0, MASTER 36"></p>
+
 ---
 
 ## 8. Kits and projects
@@ -258,6 +280,8 @@ Press **REC** to start recording. If the sequencer is stopped, it starts too.
 - There are **8 project slots**. Pick one with **PRESETS**, then **SAVE** (stopped) or **SEL + SAVE** to load. An
   empty slot starts with its own kit and four demo patterns.
 - Son of Perk's storage is its own. It doesn't touch another firmware's projects.
+
+<p align="center"><img src="manual/kit.png" width="240" alt="Kit GLASS just loaded, its name at the top"> <img src="manual/glo-global.png" width="240" alt="GLO > GLOBAL: BPM, CHAN, OUT, SYNC"></p>
 
 **GLO pages** (SELECT moves between them):
 
@@ -284,6 +308,8 @@ Press **REC** to start recording. If the sequencer is stopped, it starts too.
 ## 9. MIDI
 
 There are two modes, set on GLO > MIDI > MODE.
+
+<p align="center"><img src="manual/glo-midi.png" width="240" alt="GLO > MIDI: MODE MULTI, CC IN ON, THRU OFF, CC OUT OFF"></p>
 
 **SINGLE** (as before): one channel for the drums, set by GLO > CHAN (OMNI: any channel in, channel 10 out). The
 bass sends on the next channel (OMNI: channel 1).
@@ -364,3 +390,43 @@ github.com/ShadyBaklawa/son-of-perk under GPL-3.0.
 
 Son of Perk is an independent work inspired by the workflow of the Erica Synths Perkons HD-01. It is not affiliated
 with or endorsed by Erica Synths, and it uses none of their code, samples or artwork.
+
+---
+
+## 13. Quick reference
+
+Every held combination on one page.
+
+| Hold | Then | Does |
+| --- | --- | --- |
+| SEL | PLAY | Restart every track from its first step, still playing |
+| SEL | REC | Clear the track's locks; again within 2 s: the whole track |
+| SEL | HOME | Next kit or preset (with BS selected: the bass's next sound) |
+| SEL | GLO | Swap back to the voices before the last kit |
+| SEL | EDIT | The page before |
+| SEL | FX | Every effect off; again: back on |
+| SEL | ARP | RANDOM ALL |
+| SEL | SAVE | Load the project in the slot (stopped) |
+| SEL | a knob, on a voice page | The same change on all four drum voices |
+| SEL | a pattern key, playing | Change pattern at once, not at the end of the bar |
+| SEL | OCT− / OCT+ | Nudge the tempo 4 % slower / faster |
+| A step key | a knob | Lock that knob on the step (SOUND, OUT); RATCHET, CONDITION, SLIDE (SEQ); NOTE (bass) |
+| A step key | another step key | Copy the step onto it |
+| A step key | REC | Clear the step's locks, ratchet, condition and velocity |
+| A pattern key | another pattern key | Copy the pattern |
+| REC | a knob | Clear that knob's recordings on the track |
+| OCT− | power on | USB rescue (section 14) |
+
+---
+
+## 14. If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| It plays, but too quietly | Turn VOLUME up (FX > MST): 64 is x1, the top about x4. For headphones or a quiet line input, GLO > SYSTEM > OUTPUT +6 dB |
+| No sound at all | Check ENV (mute) and the LFO button (solo) on the selected track, and SEL + FX (every effect off). Make sure GLO > SYNC isn't MIDI waiting for a clock |
+| A saved project didn't come back | SAVE only saves while stopped. Pick the slot with PRESETS first, then SAVE; SEL + SAVE loads it |
+| The FM-1 doesn't start Son of Perk | Switch off. Hold **OCT−** and switch on: the screen says **USB RESCUE**, with the audio off. Connect USB and open the installer page again. After two failed starts in a row it goes there by itself |
+| You want M-VAVE's firmware back | Install M-VAVE's V15 from their installer, or press *Back to official V15* on the FM-1 Firmware Hub. Son of Perk's projects stay in their own area and don't touch the stock firmware's |
+| You want another community firmware | Go back to V15 first, then install the other firmware from its own page |
+
