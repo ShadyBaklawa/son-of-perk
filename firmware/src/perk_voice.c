@@ -173,6 +173,7 @@ static void voice_trigger(uint32_t v, uint32_t vel, const uint8_t *locks)
     q = o->q;
     dec = q[VP_DECAY]; p1 = q[VP_P1]; p2 = q[VP_P2];
     o->vel = (int32_t)(vel > 127u ? 127u : vel) * 258;
+    o->mq = (voice_mute >> v & 1u) ? 32767 : 0;   /* (MUTE as SOUND: as it is now, not where it was when it ended) */
     if (v == TRK_BASS) {                        /* the bass: a new note, or a slide into one (nothing restarts) */
         int slide = BA.slide_next && o->on;
         BA.slide_next = 0;
@@ -404,8 +405,11 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         x = s * 9 / 32;
         break;
     }
-    case A_DIGI: {                              /* digital noise, clocked at the note x 8 */
-        o->ph += inc_n16(o->base16 + 36 * 16);
+    case A_DIGI: {                              /* digital noise, clocked at the note x 8 (+12 semitones, x 4: past
+                                                 * note 127, where inc_n16 stops), at most once a sample (TUNE ~98 up:
+                                                 * white; faster would only fold back down) */
+        inc = inc_n16(o->base16 + 12 * 16) << 2;    /* (TUNE 127: ~4.08e9, < 2^32) */
+        o->ph += inc < 0x80000000u ? inc : 0x80000000u;
         if ((o->ph >> 31) != (uint32_t)o->holdc) {
             uint32_t r = o->cinc[0];
             o->holdc = (int32_t)(o->ph >> 31);

@@ -23,6 +23,9 @@ $H/hd01_check velo $H/hd_base.bin $H/hd_velo.bin || fail=1
 # CC 62 (V3's ALGO) 127; GLO > MIDI > CC IN OFF; CC 16 (V1's TUNE) 5
 printf '200 midi 0xB0 62 127\n300 btn 7\n400 enc 0 1\n420 enc 0 1\n440 enc 0 1\n500 enc 3 1\n600 midi 0xB0 16 5\n700 btn 8\n800 btn 9\n1200 end\n' > $H/hd_cc.txt; save cc
 $H/hd01_check cc $H/hd_base.bin $H/hd_cc.bin || fail=1
+# SEL + ALGO on V3's SWITCH page, all the way up: V1 V2 stop at their 3rd algorithm, V3 V4 at their 4th
+printf '200 keys 0x20\n300 keys 0\n400 btn 8\n500 btn 6\n600 btn 6\n700 btndown 3\n750 enc 2 5\n800 btnup 3\n900 btn 9\n1200 end\n' > $H/hd_alg.txt; save alg
+$H/hd01_check algos $H/hd_base.bin $H/hd_alg.bin || fail=1
 # the factory reset: rotate and save, then SYSTEM > RESET YES, SAVE; then save again (HOME first)
 printf '200 btn 11\n300 enc 0 1\n400 enc 4 3\n500 btn 9\n900 btn 7\n1000 enc 0 -1\n1100 enc 2 1\n1200 btn 9\n4000 btn 8\n4100 btn 9\n4500 end\n' > $H/hd_rst.txt; save rst
 $H/hd01_check same $H/hd_base.bin $H/hd_rst.bin || fail=1

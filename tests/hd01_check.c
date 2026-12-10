@@ -57,6 +57,9 @@ int main(int argc, char **argv)
     } else if (!strcmp(argv[1], "cc")) {        /* CC 62 127: V3's ALGO 4 (CHORD); then CC IN OFF: CC 16 ignored */
         check("CC 62: V3's algorithm 4", b.vp[2][VP_ALGO] == 3u);
         check("CC IN OFF: CC 16 left V1's TUNE alone", b.vp[0][VP_TUNE] == a.vp[0][VP_TUNE]);
+    } else if (!strcmp(argv[1], "algos")) {     /* V3, SWITCH, SEL + ALGO all the way up: each voice its own last */
+        check("SEL + ALGO: V1, V2 at their 3rd", b.vp[0][VP_ALGO] == 2u && b.vp[1][VP_ALGO] == 2u);
+        check("SEL + ALGO: V3, V4 at their 4th", b.vp[2][VP_ALGO] == 3u && b.vp[3][VP_ALGO] == 3u);
     } else if (!strcmp(argv[1], "same")) {
         check("the project is the new one (as the untouched save)", !memcmp(&a, &b, sizeof a));
     } else { printf("FAIL unknown mode\n"); return 2; }

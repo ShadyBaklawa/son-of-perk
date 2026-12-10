@@ -717,8 +717,19 @@ static void header(void)
         tsc(120, 1, SEC[section], C_BLACK);
     }
 }
-/* the voice's line: name, algorithm / mode, or the held step */
-static void voice_line(int32_t y, const char *right)
+/* a page's name at the right, in amber, and where it is ("2/4") in grey; only the name if the left reaches it */
+static void page_tag(int32_t y, int32_t left_end, const char *name, uint32_t cur, uint32_t n)
+{
+    char c[8], *d = c;
+    int32_t wn = text_w(&FONT_S, name), wc;
+    *d++ = ' '; d = put_u(d, cur + 1u); *d++ = '/'; put_u(d, n);
+    wc = text_w(&FONT_S, c);
+    if (left_end + 8 > 228 - wn - wc) wc = 0;
+    ts(228 - wn - wc, y, name, I_AMBER);
+    if (wc) ts(228 - wc, y, c, I_GREY);
+}
+/* the voice's line: name, algorithm / mode, or the held step; at the right the page and where it is */
+static void voice_line(int32_t y, uint32_t pg)
 {
     const uint8_t *q = P.vp[sel_trk];
     uint32_t e = engine_of(sel_trk, q);
@@ -736,9 +747,9 @@ static void voice_line(int32_t y, const char *right)
             d = put_s(d, " "); d = put_s(d, NN[n % 12u]); d = put_u(d, n / 12u - 1u);
             if (P.pat[edit_pat].step[TRK_BASS][held_step] & ST_SLIDE) put_s(d, " SL");
         } else if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " L");
-        ts(x, y, a, I_AMBER);
-    } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, "/"); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); ts(x, y, a, I_WHITE); }
-    if (right) ts(228 - text_w(&FONT_S, right), y, right, I_AMBER);
+        x = ts(x, y, a, I_AMBER);
+    } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, "/"); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); x = ts(x, y, a, I_WHITE); }
+    page_tag(y, x, VOICE_PG[pg], pg, npages(SEC_VOICE));
     cv_rect(10, y + 17, 220, 1, I_DARK);
 }
 static void loop_line(int32_t y)
@@ -769,10 +780,13 @@ static void view_panel(void)
     char b[24];
     if (section == SEC_GLO) {
         char *d = put_s(b, "CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
-        ts(12, 21, GLO_PG[page[SEC_GLO] % NPAGES[SEC_GLO]], I_WHITE);
+        { uint32_t gp = page[SEC_GLO] % NPAGES[SEC_GLO];
+          int32_t x = ts(12, 21, GLO_PG[gp], I_WHITE);
+          char c[8], *e = c; *e++ = ' '; e = put_u(e, gp + 1u); *e++ = '/'; put_u(e, NPAGES[SEC_GLO]);
+          ts(x, 21, c, I_GREY); }
         ts(228 - text_w(&FONT_S, b), 21, b, cpu_pct > 70u ? I_RED : I_AMBER);
         cv_rect(10, 38, 220, 1, I_DARK);
-    } else voice_line(21, VOICE_PG[pg]);
+    } else voice_line(21, pg);
     for (k = 0; k < 4u; k++) {
         pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k);
         int32_t cx = 30 + (int32_t)k * 60, frac;
@@ -1323,16 +1337,19 @@ static void midi_in(void)
         }
     }
 }
-/* CC OUT: a knob (or switch) that changed, by hand or by a kit, sent as its CC */
+/* CC OUT: a knob (or switch) that changed, by hand or by a kit, sent as its CC. At most 8 a pass: a kit changes up
+ * to 55 at once, and the USB queue (64) also carries the notes and the clock; the rest go on the next passes */
 static void cc_out(void)
 {
-    uint32_t t, i;
+    uint32_t t, i, sent = 0;
     for (t = 0; t < NTRK; t++)
         for (i = 0; i < 11u; i++) {
             uint8_t v = P.vp[t][i];
             if (v == cc_seen[t][i]) continue;
+            if (set.cc_out && sent >= 8u) return;
             cc_seen[t][i] = v;
             if (!set.cc_out) continue;
+            sent++;
             if (i < NKNOB) midi_send(0xB0u | trk_ch(t), set.multi ? 16u + i : 16u + t * NKNOB + i, v);
             else midi_send(0xB0u | trk_ch(t), set.multi ? 56u + i - VP_ALGO : 56u + t * 3u + i - VP_ALGO,
                            i == VP_ALGO ? v * 127u / (NALGO(t < NDRUM ? t : 0u) - 1u) : v * 63u);
@@ -1433,7 +1450,8 @@ static void encoders(void)
         }
         if ((fm1_in.buttons >> BTN_SEL & 1u) && section == SEC_VOICE && sel_trk < NDRUM && vpage() <= 2u) {
             uint32_t t, idx = (uint32_t)(v.p - P.vp[sel_trk]);   /* SEL + a knob: the same knob of every drum voice, by as much */
-            for (t = 0; t < NDRUM; t++) P.vp[t][idx] = (uint8_t)clampi((int32_t)P.vp[t][idx] + e, v.min, v.max);
+            for (t = 0; t < NDRUM; t++)            /* (ALGO: each voice's own count, V1 V2 three, V3 V4 four) */
+                P.vp[t][idx] = (uint8_t)clampi((int32_t)P.vp[t][idx] + e, v.min, idx == VP_ALGO ? (int32_t)NALGO(t) - 1 : v.max);
             say("ALL VOICES");
             continue;
         }
