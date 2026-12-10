@@ -1,0 +1,42 @@
+# BIT, subtle (40 s): the demo dry for 8 s, then MIX up to ~40 %, bits 0-1 off, RATE -12, pattern A2, post LP, MIX down to ~20 %
+100 btn 12
+140 btn 2
+180 btn 2
+220 btn 2
+260 btn 2
+300 btn 2
+340 btn 2
+8000 enc 5 4
+8040 enc 5 1
+9560 enc 5 4
+9600 enc 5 1
+11120 enc 5 4
+11160 enc 5 1
+12680 enc 5 4
+12720 enc 5 1
+14240 keys 0x1000
+14320 keys 0
+14360 keys 0x800
+14440 keys 0
+14480 shot
+16000 btn 2
+16040 enc 5 4
+22000 keys 0x8000
+22080 keys 0
+24000 btn 2
+24040 btn 2
+24080 enc 4 -8
+24120 enc 4 -1
+24140 shot
+32000 btn 2
+32040 btn 2
+32080 btn 2
+32120 btn 2
+32160 btn 2
+32200 btn 2
+32240 btn 2
+32280 btn 2
+32320 enc 5 -8
+32360 enc 5 -1
+40000 btn 12
+40040 end

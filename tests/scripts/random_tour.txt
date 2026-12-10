@@ -1,0 +1,29 @@
+# RANDOM ALL x8, 6 s each (48 s): voices, master, BIT, feel and a new pattern every time
+100 btn 12
+500 btndown 3
+520 btn 10
+540 btnup 3
+6500 btndown 3
+6520 btn 10
+6540 btnup 3
+12500 btndown 3
+12520 btn 10
+12540 btnup 3
+12580 shot
+18500 btndown 3
+18520 btn 10
+18540 btnup 3
+24500 btndown 3
+24520 btn 10
+24540 btnup 3
+30500 btndown 3
+30520 btn 10
+30540 btnup 3
+36500 btndown 3
+36520 btn 10
+36540 btnup 3
+42500 btndown 3
+42520 btn 10
+42540 btnup 3
+48500 btn 12
+48540 end

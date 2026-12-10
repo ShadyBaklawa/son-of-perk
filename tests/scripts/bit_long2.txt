@@ -1,0 +1,57 @@
+# BIT, crunch on ACID (40 s): pattern A3, MIX ~80 %, RATE -24 moved by the LFO, threshold with ++ negative; SWAP 20-30 s; then two bits inverted
+100 btn 7
+140 btn 7
+180 enc 2 13
+220 btndown 3
+240 btn 9
+260 btnup 3
+600 keys 0x20000
+680 keys 0
+920 shot
+930 btn 12
+970 btn 2
+1010 btn 2
+1050 btn 2
+1090 btn 2
+1130 btn 2
+1170 btn 2
+1210 enc 5 33
+1250 enc 5 1
+1270 btn 2
+1310 enc 5 8
+1350 btn 2
+1390 enc 2 -20
+1430 enc 4 -23
+1470 enc 4 -1
+1490 shot
+1500 btn 2
+1540 btn 2
+1580 btn 2
+1620 enc 2 1
+1640 enc 3 10
+20000 btn 2
+20040 btn 2
+20080 btn 2
+20120 btn 2
+20160 btn 2
+20200 btn 2
+20240 btn 2
+20280 enc 2 1
+20300 shot
+30000 enc 2 -1
+30020 btn 2
+30060 btn 2
+30100 btn 2
+30140 btn 2
+30180 btn 2
+30220 btn 2
+30260 btn 2
+30300 btn 2
+30340 btn 2
+30380 btn 2
+30420 keys 0x4000
+30500 keys 0
+30540 keys 0x4000000
+30620 keys 0
+40000 btn 12
+40040 end

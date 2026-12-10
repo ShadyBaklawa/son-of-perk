@@ -1,0 +1,63 @@
+# BIT, stutter on MOTOR (40 s): MIX ~60 %; the last beat of every second bar held (HOLD), sizes changing, some backwards; pattern A2 from bar 8
+100 btn 7
+140 btn 7
+180 enc 2 11
+220 btndown 3
+240 btn 9
+260 btnup 3
+300 btn 12
+340 btn 2
+380 btn 2
+420 btn 2
+460 btn 2
+500 btn 2
+540 btn 2
+580 enc 5 25
+620 enc 5 1
+640 btn 2
+680 btn 2
+720 btn 2
+760 btn 2
+7281 enc 2 1
+7690 enc 2 -1
+11031 enc 4 -16
+11071 enc 2 1
+11440 enc 2 -1
+11460 enc 4 16
+11500 enc 3 -1
+11520 enc 3 -1
+11540 enc 3 -1
+11560 enc 3 -1
+11580 enc 3 -1
+14781 enc 2 1
+15190 enc 2 -1
+15210 enc 3 -2
+15250 enc 3 -1
+18531 enc 2 1
+18940 enc 2 -1
+18960 enc 3 -4
+19000 keys 0x8000
+19080 keys 0
+22281 enc 4 -16
+22321 enc 2 1
+22690 enc 2 -1
+22710 enc 4 16
+22750 enc 3 -4
+26031 enc 2 1
+26440 enc 2 -1
+26460 enc 3 -1
+26480 enc 3 -1
+26500 enc 3 -1
+29781 enc 2 1
+30190 enc 2 -1
+33531 enc 4 -16
+33571 enc 2 1
+33940 enc 2 -1
+33960 enc 4 16
+34000 enc 3 -1
+34020 enc 3 -1
+34040 enc 3 -1
+34060 enc 3 -1
+34080 enc 3 -1
+40000 btn 12
+40040 end

@@ -782,7 +782,7 @@ static uint32_t screen_sig(void)
 /* ======================================================================== the keys */
 #define NKEY 27u
 static const int8_t KEY_STEP[NKEY] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
-enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_A = 13, BK_B = 15, BK_C = 18, BK_D = 20, BK_BANK = 22 };
+enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_A = 13, BK_B = 15, BK_C = 17, BK_D = 20, BK_BANK = 22 };
 static int8_t black_trk(uint32_t k) { return k == BK_V1 ? 0 : k == BK_V2 ? 1 : k == BK_V3 ? 2 : k == BK_V4 ? 3 : -1; }
 static int8_t black_pat(uint32_t k)            /* the pattern keys: 1..4 of the bank */
 {
