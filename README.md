@@ -6,7 +6,7 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.8 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass among them, are not tested on one yet.** Everything below runs on the computer
+> **Status: 0.8 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass and the HD-01 extras among them, are not tested on one yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
@@ -22,7 +22,8 @@ Four voices sit side by side, and **every voice has the same eight knobs**:
 | SWITCH (EDIT again) | ALGO | MODE | VCF (LP / BP / HP) | |
 | LFO (EDIT again) | LFO> (which knob the LFO moves) | DEPTH | | |
 
-The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 modes) and plays each one when stopped.
+The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 modes; V3 and V4 have a fourth algorithm,
+so twelve) and plays each one when stopped.
 **DECAY at the top turns the voice into a drone**: it stays open and the steps only restart its envelopes.
 
 | Voice | Algorithm 1 | Algorithm 2 | Algorithm 3 |
@@ -32,9 +33,14 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
 | **V3** (snare) | SNARE: two sines and noise. Modes: tight / fat / rim. P1 snap, P2 tone | CLAP: 2, 3 or 4 bursts of band-passed noise. P1 spread, P2 tone | STRING: a plucked string, excited by noise / a click / FM. P1 damping, P2 tone |
 | **V4** (metal) | NOISE: white / crushed / ring-modulated. P1 attack, P2 tone | METAL: six squares. Modes: closed / open / ride. P1 noise, P2 spread | CYMBAL: inharmonic FM and noise. Modes: bell / gong / crash. P1 bell, P2 bright |
 
+The fourth algorithms: **V3 CHORD**, a chord of three or four oscillators (STAB / STRUM / WIDE; P1 WAVE, P2 the chord:
+5TH, MAJ, MIN, SUS4, MAJ7, MIN7, SUS2, DIM), and **V4 DIGI**, digital noise from a shift register at the voice's pitch
+(LONG / SHORT / BYTES; P1 TIMBRE, P2 ATTACK).
+
 **The master section (FX):**
-- **DELAY:** a bucket-brigade-style echo, fed by each voice's SEND. TIME, FDBK (it can run away, softly), RANGE (SHORT 1–60 ms for chorus and flange, LONG 40 ms–1 s), TONE (dark / bright). The time glides when you turn it.
-- **DELAY MOD:** its own sine LFO on the time (RATE, DEPTH), and LEVEL, the delay's return.
+- **DELAY:** a bucket-brigade-style echo, fed by each voice's SEND. TIME, FDBK (it can run away, softly), RANGE (SHORT 1–60 ms for chorus and flange, LONG 40 ms–1 s), TONE (dark / bright / vintage: darker, wobbly, a little hiss). The time glides when you turn it.
+- **DELAY MOD:** its own sine LFO on the time (RATE, DEPTH), LEVEL (the delay's return) and SYNC (the time from the tempo:
+  1/32 … 1/1D, triplets and dotted too; OFF: TIME sets it).
 - **COMP:** THRESH, AMOUNT (0 is off), RELEASE, GAIN.
 - **MASTER:** DRIVE and VOLUME (64 = x1, up to x4, then a peak limiter and a soft clip: loud without clipping hard).
 - **LFO:** one for all voices. SHAPE (sine, ramp, triangle, pulse, double-decay saw, saw, random), RATE (0.1–20 Hz, or
@@ -66,20 +72,24 @@ Five tracks of 16 steps, one per voice and one for the bass, in 16 patterns (ban
 
 - **SEQ, page LOOP (per track):** START (the loop's first step), LENGTH 1–16, CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2 x3
   x4 x8; x3/4 and x3/2 are the triplet clocks), DIR (forward, reverse, ping-pong, random).
-- **Page FEEL (per track):** SHUFFLE 0–15, GROOVE (A, B, C level maps, or RND).
-- **Page TEMPO:** BPM, CHAIN (off, or patterns 1 to 2 … 16 played in order, a bar each), GLIDE (knob changes and locks
-  slide instead of jumping).
+- **Page FEEL (per track):** SHUFFLE 0–15, GROOVE (A, B, C level maps, or RND), ROTATE (the track's steps one step
+  later or earlier, within its loop, all they hold with them).
+- **Page TEMPO:** BPM (20–420), CHAIN (off, or patterns 1 to 2 … 16 played in order, a bar each), GLIDE (knob changes
+  and locks slide instead of jumping), MASTER (a master length of 1–64 16ths: every track restarts there, and patterns
+  change there).
 - **Hold a step** and turn a knob:
   - on SEQ: K1 RATCHET (x1–x5 hits in the step), K2 CONDITION (odds 1/2 1/3 1/4 1/8 2/3 3/4 4/5 7/8, or a chance of
     10 / 25 / 50 / 90 %);
   - on the voice's SOUND or OUT page: the knobs **lock** that step's values (a yellow corner on the step; locked values
     show in yellow).
-  - A held step + REC clears its locks, ratchet and condition.
+  - A held step + REC clears its locks, ratchet, condition and velocity.
   - Hold a step and press another: the first is copied onto it (hit, accent, ratchet, condition, locks).
 - **REC:** while playing, knob moves on SOUND / OUT are recorded into the steps as they pass, as locks, and the voice
   keys (or MIDI notes) play hits into the track, on the nearest step. Hold REC and turn a knob to clear that knob's
-  locks on the track. SEL + REC clears all the track's locks in this pattern.
-- Patterns change at the bar. Hold one and press another to copy it (steps, ratchets, conditions, locks).
+  locks on the track. SEL + REC clears all the track's locks in this pattern; twice within 2 s clears the whole track.
+  With VELO REC (GLO > OPTIONS), MIDI notes record their velocity into the steps.
+- Patterns change at the bar (or at MASTER); SEL + a pattern key while playing changes at once. Hold one and press
+  another to copy it (steps, ratchets, conditions, velocities, locks).
 - **Tempo:** ARP taps the tempo; SEL + OCT− / OCT+ held nudges it 4 % slower / faster; SEL + PLAY starts every track
   again from its first step, still playing.
 
@@ -117,14 +127,14 @@ condition, an amber corner a lock, an S a bass slide.
 | | |
 | --- | --- |
 | White keys | the 16 steps of the selected track: tap on/off, hold for an accent (a white top); held, the knobs edit the step |
-| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 · D#4 BS, the bass (select; stopped, it plays; REC on, it records) · F#4 G#4 A#4 C#5 patterns 1–4 of the bank (switched at the bar; hold one and press another to copy) · D#5 the next bank (A–D) |
+| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 · D#4 BS, the bass (select; stopped, it plays; REC on, it records) · F#4 G#4 A#4 C#5 patterns 1–4 of the bank (switched at the bar, with SEL at once; hold one and press another to copy) · D#5 the next bank (A–D) |
 | PLAY | start / stop (SEL + PLAY: back to the start) |
 | HOME / EDIT | the voice's pages (SEL + EDIT goes back; SEL + HOME: the next kit, or with BS selected the next bass sound) |
 | FX | the master section and the LFO; again for its next page (SEL + FX: every effect off) |
-| SEQ | the track's loop (start, length, clock, direction); shuffle and groove; tempo, chain, glide |
-| REC | record knob moves and hits into the steps (held + a knob: clear that knob's locks; SEL + REC: clear the track's locks) |
-| GLO | BPM, MIDI channel, MIDI out, sync; the CPU load; the KIT page (SEL + GLO: the kit before) |
-| ALGORITHM | the selected voice's algorithm and mode |
+| SEQ | the track's loop (start, length, clock, direction); shuffle, groove, rotate; tempo, chain, glide, master length |
+| REC | record knob moves and hits into the steps (held + a knob: clear that knob's locks; SEL + REC: clear the track's locks; twice: the whole track) |
+| GLO | GLOBAL (BPM, MIDI channel, MIDI out, sync; the CPU load), KITS, OPTIONS (inverse odds, mute mode, velocity recording, clock while stopped), MIDI (single / multi channel, CC in on / off, thru, CC out), SYSTEM (factory reset: RESET YES, then SAVE) (SEL + GLO: the kit before) |
+| ALGORITHM | the selected voice's algorithm and mode (9 sounds; V3, V4: 12) |
 | SELECT / K1–K4 / PRESETS | page / values / project slot (1–8) |
 | SAVE · SEL + SAVE | save to the slot · load it (stopped) |
 | ENV · LFO | mute · solo the selected track |
@@ -132,8 +142,11 @@ condition, an amber corner a lock, an S a bass slide.
 | ARP | tap tempo (SEL + ARP: RANDOM ALL) |
 | SEL + a knob | on a voice page: the same change on all four drum voices |
 
-**MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. Notes 48 and up play the bass two octaves down (C3 plays C1; velocity 120+ is an accent). CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's, 48–55 the bass's. The
-clock and start/stop are followed when SYNC is MIDI. OUT sends every hit as notes 36–39 and the bass as its own notes on the next channel (OMNI: 1) (NOTES), the MIDI clock and start / stop (CLOCK), or both.
+**MIDI, SINGLE mode:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. Notes 48 and up play the bass two octaves down (C3 plays C1; velocity 120+ is an accent). CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's, 48–55 the bass's; 56–70 the ALGO, MODE and VCF switches, three a track. The
+clock and start/stop are followed when SYNC is MIDI. OUT sends every hit as notes 36–39 and the bass as its own notes on the next channel (OMNI: drums on 10, the bass on 1) (NOTES), the MIDI clock and start / stop (CLOCK), or both.
+**MULTI mode:** a channel a track from CHAN up; any note plays the track, and on a drum voice it sets the pitch (TUNE, a
+semitone at a time); CC 16–23 and 56–58 on each channel. CC IN OFF ignores CCs, CC OUT sends knob changes as CCs, THRU
+passes MIDI on, CLOCK ALWAYS sends the clock while stopped. See the manual.
 
 ## Install
 

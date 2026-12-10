@@ -3,7 +3,9 @@
  *
  *   DELAY   a bucket-brigade-style echo: SHORT (1 .. 60 ms: chorus, flange, slapback) or LONG (40 ms .. 1 s), the
  *           time glides when it changes (a tape / BBD pitch bend), saturating feedback (it can run away, softly),
- *           DARK or BRIGHT repeats, its own sine LFO on the time. Fed by each voice's SEND; LEVEL is its return.
+ *           DARK or BRIGHT repeats (VINTAGE: darker, with the hiss and wobble of an old BBD), its own sine LFO on the
+ *           time; SYNC sets the time in notes of the tempo (straight, triplet, dotted: 1/32 .. 1/1D, up to ~1 s).
+ *           Fed by each voice's SEND; LEVEL is its return.
  *   COMP    a peak compressor: THRESH, AMOUNT (0: off .. a limiter), RELEASE, GAIN (make-up)
  *   MASTER  DRIVE (soft clip, 0: none), VOLUME. The output is mono, on both channels. */
 
@@ -21,9 +23,17 @@ static struct {
 static volatile int32_t out_peak;               /* the screen: the master output's peak, falling slowly */
 static int32_t lim_env = LIM_CEIL;              /* the output limiter: the level it follows (instant up, ~12 ms down) */
 
+/* SYNC: the delay's time in sixths of a 16th: 1/32 1/16T 1/16 1/8T 1/16D 1/8 1/4T 1/8D 1/4 1/2T 1/4D 1/2 1/1T 1/2D
+ * 1/1 1/1D */
+#define NDSYNC 17u
+static const uint8_t DSYNC6[NDSYNC] = {0, 3, 4, 6, 8, 9, 12, 16, 18, 24, 32, 36, 48, 64, 72, 96, 144};
 static uint32_t dl_target_q8(void)              /* frames, Q8 */
 {
     uint32_t x = P.fx[FX_DTIME], lo, hi;
+    if (P.fx[FX_DSYNC] && P.fx[FX_DSYNC] < NDSYNC) {   /* a sixth of a 16th: 44100 * 60 / (BPM * 24) frames */
+        uint32_t f = DSYNC6[P.fx[FX_DSYNC]] * 1102500u / (tempo_x10 ? tempo_x10 : 1200u);   /* (< 2^28) */
+        return (f < 44u ? 44u : f > DL_LEN - 8u ? DL_LEN - 8u : f) << 8;
+    }
     if (P.fx[FX_DRANGE]) { lo = 1764u; hi = 44100u; } else { lo = 44u; hi = 2646u; }
     return (lo + (hi - lo) * x * x / 16129u) << 8;
 }
@@ -35,7 +45,8 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
     bit_block();
     int32_t fbq = (int32_t)(fb * 290u);         /* 0 .. ~1.12 */
     int32_t retq = (int32_t)(ret * ret * 32767u / 16129u);
-    int32_t tone = P.fx[FX_DTONE] ? 26000 : 9000;   /* the loop's low pass: BRIGHT / DARK */
+    uint32_t vint = P.fx[FX_DTONE] == 2u;       /* VINTAGE */
+    int32_t tone = P.fx[FX_DTONE] == 1u ? 26000 : vint ? 6000 : 9000;   /* the loop's low pass: BRIGHT / DARK / VINTAGE */
     uint32_t lfo_inc = 2000u + (uint32_t)P.fx[FX_DRATE] * P.fx[FX_DRATE] * 59u;   /* ~0.02 .. 10 Hz */
     int32_t target = (int32_t)dl_target_q8();
     int32_t mdepth = (int32_t)(((uint32_t)target >> 8) * depth / 400u + depth * 3u);   /* frames */
@@ -58,6 +69,7 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
             D.t_q8 += (target - D.t_q8) >> 11;  /* the glide */
             D.lph += lfo_inc;
             t = D.t_q8 + ((sin15(D.lph) * mdepth) >> 7);
+            if (vint) t += noise15() >> 8;      /* (VINTAGE: a clock that wanders a little) */
             if (t < 512) t = 512;
             if (t > (int32_t)((DL_LEN - 4u) << 8)) t = (int32_t)((DL_LEN - 4u) << 8);
             ti = t >> 8; fr = (t & 255) << 7;
@@ -68,10 +80,11 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
             D.hp += (D.lp - D.hp) >> 9;         /* and no rumble */
             {
                 int32_t in = send[i] + MUL15(D.lp - D.hp, fbq);
+                if (vint) in += noise15() >> 11; /* (and its hiss: ~-65 dB, more as the feedback builds) */
                 dl_buf[D.w] = (int16_t)soft15(in);
             }
             D.w = D.w + 1u < DL_LEN ? D.w + 1u : 0u;
-            x += MUL15(d, retq);
+            x += MUL15(vint ? D.lp : d, retq);
         }
         /* ---- BIT (perk_bit.c) */
         x = bit_run(x);

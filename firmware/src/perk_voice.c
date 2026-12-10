@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Son of Perk: the four voices, all synthesised. Every voice has the same eight knobs (TUNE DECAY P1 P2, CUTOFF DRIVE
- * SEND LEVEL) and three switches (ALGO, MODE, VCF). Each voice has three algorithms of three modes: 36 sounds.
+ * SEND LEVEL) and three switches (ALGO, MODE, VCF). Each voice has three algorithms of three modes (V3 and V4 a fourth): 42
+ * sounds.
  *
  *   V1  FOLD   sine + pitch env + wavefolder        modes: no transient / noise transient / pulse transient
  *       WAVE   a morphing wave + pitch env          modes: ANALOG (sine tri saw square) / PHASE (bend) / STEP
@@ -10,9 +11,11 @@
  *   V3  SNARE  two sines + noise                    modes: TIGHT / FAT / RIM
  *       CLAP   bursts of band-passed noise          modes: 2 / 3 / 4 bursts
  *       STRING plucked (Karplus-Strong)             modes: excited by NOISE / CLICK / FM
+ *       CHORD  four oscillators, a chord            modes: STAB / STRUM / WIDE   (a fourth algorithm)
  *   V4  NOISE  noise                                modes: WHITE / CRUSH / RING
  *       METAL  six squares                          modes: CLOSED / OPEN / RIDE
  *       CYMBAL inharmonic FM + noise                modes: BELL / GONG / CRASH
+ *       DIGI   digital noise: shift registers, bytes modes: LONG / SHORT / BYTES (a fourth algorithm)
  *   BS  the bass (perk_bass.c): additive, a note per step   SAW / SQUARE / SPECT, three spectra each
  *
  * DECAY at the top (127) holds the voice open: a drone. The filter is a state-variable LP / BP / HP with a little
@@ -20,7 +23,7 @@
  * Runs in the audio interrupt: voice_trigger() at a step, voices_render() every block. Reads P.vp (bytes). */
 
 enum { A_V1FOLD, A_V1WAVE, A_V1FM, A_V2FOLD, A_V2WAVE, A_V2CPLX, A_SNARE, A_CLAP, A_STRING, A_NOISE, A_METAL, A_CYM,
-       A_BSAW, A_BSQR, A_BSPEC };
+       A_BSAW, A_BSQR, A_BSPEC, A_CHORD, A_DIGI, NENG };
 #define KS_LEN 2048u
 
 typedef struct {
@@ -34,12 +37,15 @@ typedef struct {
     int32_t dg, dmix, dbias, lv, snd;           /* drive Q8, its wet share Q15, bias; level, send Q15 */
     svf_t f, bp;
     uint32_t ks_n, ks_i;                        /* string: its length, where we are */
+    uint32_t cinc[4];                           /* CHORD: its four notes' increments (a block's); DIGI: [0] the register */
+    uint32_t t2;                                /* DIGI: the byte loop's place */
     int32_t ks_z;
     uint8_t q[NVP];                             /* the knobs as they sound now: the voice's, a step's lock, the LFO */
     uint8_t lk[NKNOB];                          /* the last step's locks (NOLOCK: none) */
     int32_t qs[NKNOB];                          /* the eight knobs gliding, Q16 */
     uint8_t qok;
     int32_t vel;                                /* the hit's level, Q15 */
+    int32_t mq;                                 /* how muted it is (MUTE as SOUND), Q15: 0 heard .. 32767 silent */
 } voice_t;
 static voice_t V[NTRK];
 static int16_t ks_buf[KS_LEN];                  /* V3's string */
@@ -53,6 +59,7 @@ static volatile int32_t vpeak[NTRK];
 static int32_t scope_acc[NTRK];
 static uint8_t scope_div;
 static volatile int32_t lfo_now;                /* the LFO now, Q15 (perk_seq.c), and its master level */
+static volatile uint8_t voice_mute;             /* the voices silenced (MUTE as SOUND: muted, or not soloed), a bit each */
 #include "perk_bass.c"
 
 /* the knobs as they sound: the voice's own, or the last step's lock; GLIDE eases the eight knobs toward that; then
@@ -78,20 +85,32 @@ static void voice_eff(uint32_t v)
 }
 
 static const int16_t TUNE_LO[NTRK] = {22, 34, 40, 64, 0};   /* TUNE 0..127 spans 4 octaves from here (MIDI notes) */
-static const char *const ALGO_NAME[15] = {"FOLD", "WAVE", "FM", "FOLD", "WAVE", "CPLX", "SNARE", "CLAP", "STRING",
-                                          "NOISE", "METAL", "CYMBAL", "SAW", "SQUARE", "SPECT"};
-static const char *const MODE_NAME[15][3] = {
+static const char *const ALGO_NAME[NENG] = {"FOLD", "WAVE", "FM", "FOLD", "WAVE", "CPLX", "SNARE", "CLAP", "STRING",
+                                            "NOISE", "METAL", "CYMBAL", "SAW", "SQUARE", "SPECT", "CHORD", "DIGI"};
+static const char *const MODE_NAME[NENG][3] = {
     {"CLEAN", "NOISE TR", "PULSE TR"}, {"ANALOG", "PHASE", "STEP"}, {"RATIO 1", "RATIO 2", "RATIO 3.5"},
     {"CLEAN", "NOISE TR", "PULSE TR"}, {"ANALOG", "PHASE", "STEP"}, {"SINE", "TRI", "SQUARE"},
     {"TIGHT", "FAT", "RIM"}, {"2 CLAPS", "3 CLAPS", "4 CLAPS"}, {"NOISE", "CLICK", "FM"},
     {"WHITE", "CRUSH", "RING"}, {"CLOSED", "OPEN", "RIDE"}, {"BELL", "GONG", "CRASH"},
-    {"SAW", "DUAL", "BRIGHT"}, {"SQUARE", "PULSE", "NARROW"}, {"IMPULSE", "TRIANGLE", "FORMANT"}};
-static const char *const P_NAME[15][2] = {
+    {"SAW", "DUAL", "BRIGHT"}, {"SQUARE", "PULSE", "NARROW"}, {"IMPULSE", "TRIANGLE", "FORMANT"},
+    {"STAB", "STRUM", "WIDE"}, {"LONG", "SHORT", "BYTES"}};
+static const char *const P_NAME[NENG][2] = {
     {"P.ENV", "FOLD"}, {"P.ENV", "WAVE"}, {"P.ENV", "FM"}, {"P.ENV", "FOLD"}, {"P.ENV", "WAVE"}, {"FM", "MOD HZ"},
     {"SNAP", "TONE"}, {"SPREAD", "TONE"}, {"DAMP", "TONE"}, {"ATTACK", "TONE"}, {"NOISE", "SPREAD"},
-    {"BELL", "BRIGHT"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}};
+    {"BELL", "BRIGHT"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}, {"WAVE", "CHORD"},
+    {"TIMBRE", "ATTACK"}};
 
-static uint32_t engine_of(uint32_t v, const uint8_t *q) { return v * 3u + (q[VP_ALGO] > 2u ? 2u : q[VP_ALGO]); }
+/* the engine of a voice's ALGO: three each, V3 and V4 a fourth (CHORD, DIGI) */
+static uint32_t engine_of(uint32_t v, const uint8_t *q)
+{
+    uint32_t a = q[VP_ALGO];
+    if (a >= 3u && v == 2u) return A_CHORD;
+    if (a >= 3u && v == 3u) return A_DIGI;
+    return v * 3u + (a > 2u ? 2u : a);
+}
+/* CHORD: the notes above the root (semitones), P2 picks one of eight */
+static const uint8_t CHORDS[8][3] = {{7, 12, 19}, {4, 7, 12}, {3, 7, 12}, {5, 7, 12}, {4, 7, 11}, {3, 7, 10}, {2, 7, 14}, {3, 6, 9}};
+static const char *const CHORD_NAME[8] = {"5TH", "MAJ", "MIN", "SUS4", "MAJ7", "MIN7", "SUS2", "DIM"};
 
 /* fold a signal of any size back into +-32767: a triangle */
 static inline int32_t fold15(int32_t x)
@@ -226,6 +245,11 @@ static void voice_trigger(uint32_t v, uint32_t vel, const uint8_t *locks)
         for (i = 0; i < 6u; i++) o->mph[i] = rnd();
         break;
     case A_CYM: o->nk = DECAY_K[20 + p1 / 3u]; o->ph2 = 0; break;
+    case A_CHORD: for (i = 0; i < 4u; i++) o->mph[i] = 0; break;
+    case A_DIGI:
+        o->cinc[0] = 0x5A5Au; o->hold = 0; o->holdc = 0; o->ph = 0; o->t2 = 0;
+        if (p2) { o->att = (uint32_t)(ENV_ONE / (40u + p2 * p2 * 69u / 127u)); o->env = 0; }   /* ATTACK: 1 .. ~200 ms */
+        break;
     }
     if (o->drone) o->env = ENV_ONE;
     hit_flash[v] = 1;
@@ -359,6 +383,52 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         break;
     }
     case A_BSAW: case A_BSQR: case A_BSPEC: x = bass_src(); break;
+    case A_CHORD: {                             /* four notes; WAVE: sine > triangle > saw > square */
+        const uint8_t *c = CHORDS[(uint32_t)p2 * 8u / 128u];
+        int32_t seg = p1 * 3 / 128, fr = clampi((p1 * 3 - seg * 127) * 258, 0, 32767), s = 0;
+        uint32_t i, n = 4u;
+        if ((o->t & 31u) == 0u) {               /* (the notes' increments: once a block) */
+            int32_t root = o->base16 + ((pe * 48) >> 15), lo = o->mode == 2u ? -12 * 16 : 0;
+            o->cinc[0] = inc_n16(root + lo);
+            for (i = 0; i < 3u; i++) o->cinc[i + 1u] = inc_n16(root + (int32_t)c[i] * 16 + (o->mode == 2u && i == 2u ? 12 * 16 : 0));
+        }
+        if (o->mode == 1u) { n = 1u + o->t / 700u; if (n > 4u) n = 4u; }   /* STRUM: a note every 16 ms */
+        for (i = 0; i < n; i++) {
+            uint32_t ph = (o->mph[i] += o->cinc[i] + (o->mode == 2u ? i * 40000u : 0u));   /* (WIDE: a little apart) */
+            int32_t a, b;
+            int32_t sh0 = seg == 0 ? sin15(ph) : seg == 1 ? tri15(ph) : (int32_t)(ph >> 16) - 32768;
+            int32_t sh1 = seg == 0 ? tri15(ph) : seg == 1 ? (int32_t)(ph >> 16) - 32768 : (ph < 0x80000000u ? 26000 : -26000);
+            a = sh0; b = sh1;
+            s += a + MUL15(b - a, fr);
+        }
+        x = s * 9 / 32;
+        break;
+    }
+    case A_DIGI: {                              /* digital noise, clocked at the note x 8 */
+        o->ph += inc_n16(o->base16 + 36 * 16);
+        if ((o->ph >> 31) != (uint32_t)o->holdc) {
+            uint32_t r = o->cinc[0];
+            o->holdc = (int32_t)(o->ph >> 31);
+            if (o->mode == 0u) {                /* LONG: a 15-bit register; TIMBRE: 1 .. 8 of its bits */
+                uint32_t bits = 1u + (uint32_t)p1 * 7u / 127u;
+                r = (r >> 1) | (((r ^ (r >> 1)) & 1u) << 14);
+                o->hold = (int32_t)((r & ((1u << bits) - 1u)) << (16u - bits)) - 32768 + (int32_t)(1u << (15u - bits));
+            } else if (o->mode == 1u) {         /* SHORT: a register that repeats (31 .. 127 long): metallic */
+                static const uint8_t TAP[4] = {1, 2, 4, 5};
+                uint32_t tp = TAP[(uint32_t)p1 * 4u / 128u];
+                r = ((r >> 1) | (((r ^ (r >> tp)) & 1u) << 6)) & 127u;
+                if (!r) r = 0x55u;
+                o->hold = (r & 1u) ? 26000 : -26000;
+            } else {                            /* BYTES: a loop of 2 .. 64 random bytes, as PCM */
+                uint32_t len = 2u + (uint32_t)p1 * 62u / 127u, i = (uint32_t)o->t2 % len;
+                o->hold = (int32_t)(((i * 2654435761u + 0x9E37u) >> 24) & 255u) * 256 - 32768;
+                o->t2++;
+            }
+            o->cinc[0] = r ? r : 0x5A5Au;
+        }
+        x = o->hold;
+        break;
+    }
     case A_CYM: {
         static const uint8_t R[3] = {23, 44, 60};   /* Q4: 1.44, 2.75, 3.75 */
         int32_t m, idx;
@@ -409,6 +479,11 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
                 x += MUL15(w - x, o->dmix);
             }
             y = MUL15(x, g) + o->dc;
+            {                                   /* MUTE as SOUND: out and in over ~3 ms */
+                int32_t tg = (voice_mute >> v & 1u) ? 32767 : 0, dd = tg - o->mq;
+                o->mq = dd > -128 && dd < 128 ? tg : o->mq + (dd >> 7);
+                if (o->mq) y = o->mq == 32767 ? 0 : y - MUL15(y, o->mq);
+            }
             o->dc -= o->dc >> 5;
             if (o->dc > -4 && o->dc < 4) o->dc = 0;
             o->last = y;

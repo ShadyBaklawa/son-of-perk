@@ -1,0 +1,39 @@
+# Son of Perk 0.8: the HD-01 extras' pages: GLO OPTIONS, MIDI, SYSTEM; SEQ FEEL (ROTATE), TEMPO (MASTER, BPM up to
+# 420); FX DELAY MOD (SYNC); V3's fourth algorithm (CHORD), V4's (DIGI); SEL + a pattern key while playing: at once
+100 btn 7
+200 enc 0 1
+300 enc 0 1
+400 shot
+500 enc 0 1
+600 enc 2 1
+700 shot
+800 enc 0 1
+900 shot
+1000 btn 11
+1100 enc 0 1
+1200 enc 4 2
+1300 shot
+1400 enc 0 1
+1500 enc 5 12
+1600 enc 2 3
+1700 shot
+1800 btn 2
+1900 btn 2
+2000 enc 5 9
+2100 shot
+2200 keys 0x20
+2300 keys 0
+2400 btn 8
+2500 enc 1 10
+2700 shot
+2800 keys 0x100
+2900 keys 0
+3000 enc 1 10
+3200 shot
+3300 btn 12
+3700 btndown 3
+3750 keys 0x8000
+3800 keys 0
+3850 btnup 3
+3900 shot
+4400 end

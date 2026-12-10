@@ -7,12 +7,16 @@
  *   steps      on, accent (the bass: SLIDE, and its note is the step's TUNE lock); RATCHET 1..5 hits spread over the step; a CONDITION: odds (1/2 1/3 1/4 1/8: the first of so
  *              many passes; 2/3 3/4 4/5 7/8: all but the last) or a chance (10 25 50 90 %); up to 8 knob LOCKS
  *   GROOVE     per track: A B C (fixed level maps of the 16 steps) or RND (each hit a little softer at random)
- *   patterns   16 (A1..D4); a change waits for the bar (16 16ths); CHAIN plays the first 2..16 in turn, a bar each
+ *   patterns   16 (A1..D4); a change waits for the bar (16 16ths), or for MASTER (1..64 16ths: then every track
+ *              starts again there too); CHAIN plays the first 2..16 in turn, a bar (or MASTER) each
  *   the LFO    one for all voices: SINE RAMP TRI PULSE DDSAW SAW RANDOM, free (0.1 .. 20 Hz) or synced (1/8 bar ..
  *              8 bars, from the bar); each voice picks a knob for it and a depth */
 
 #define Q24 (1u << 24)
 static volatile uint32_t tempo_inc;            /* a 16th per frame, Q24 (the main loop writes it) */
+static volatile uint32_t tempo_x10 = 1200u;     /* the tempo playing (BPM x 10: the knob's, or the MIDI clock's) */
+static uint8_t opt_odds_inv;                    /* (GLO > OPTIONS) ODDS INVERSE: 1/4 plays on the 4th pass, not the 1st */
+static uint8_t opt_mute_snd;                    /* (GLO > OPTIONS) MUTE SOUND: a muted track is silenced, not only its steps */
 static volatile uint8_t playing, play_req, stop_req;
 static volatile uint32_t ext_clk;              /* MIDI clocks since START (the main loop counts them) */
 static volatile uint8_t ext_lock;              /* follow them: never ahead, catch up when behind */
@@ -54,18 +58,23 @@ static int trk_live(uint32_t t)
     return !P.solo || (P.solo >> t & 1u);
 }
 
-/* ---- the triggers from the main loop (keys, MIDI in): track | velocity << 3 | a note << 10 (the bass; 0: its knob's) */
+/* ---- the triggers from the main loop (keys, MIDI in): track | velocity << 3 | a note << 10 (the bass: its note; a
+ * drum: its TUNE + 1; 0: the knob's) */
 static volatile uint32_t trigq[16];
 static volatile uint32_t trigq_w, trigq_r;
 static void trig_note(uint32_t t, uint32_t vel, uint32_t note)
 {
-    if (trigq_w - trigq_r < 16u) { trigq[trigq_w % 16u] = t | (vel & 127u) << 3 | (note & 127u) << 10; trigq_w++; }
+    if (trigq_w - trigq_r < 16u) { trigq[trigq_w % 16u] = t | (vel & 127u) << 3 | (note & 255u) << 10; trigq_w++; }
 }
 static void trig_push(uint32_t t, uint32_t vel) { trig_note(t, vel, 0); }
 
 /* ---- a step's condition: does it play on this pass? */
 static int cond_ok(uint32_t c, uint32_t pass)
 {
+    if (opt_odds_inv && c >= C_1_2 && c <= C_7_8) {   /* ODDS INVERSE: the last of so many passes; all but the first */
+        static const uint8_t N[9] = {1, 2, 3, 4, 8, 3, 4, 5, 8};
+        return c <= C_1_8 ? pass % N[c] == N[c] - 1u : pass % N[c] != 0u;
+    }
     switch (c) {
     case C_1_2: return pass % 2u == 0u;
     case C_1_3: return pass % 3u == 0u;
@@ -85,7 +94,8 @@ static int cond_ok(uint32_t c, uint32_t pass)
 
 static uint32_t step_vel(uint32_t t, uint32_t s, uint32_t st)
 {
-    uint32_t vel = (st & ST_ACC) ? 127u : 100u, g = P.groove[t];
+    uint32_t rv = P.pat[cur_pat % NPAT].vel[t][s];   /* (a velocity recorded from MIDI: that, an accent at least 127) */
+    uint32_t vel = (st & ST_ACC) ? 127u : rv ? rv : 100u, g = P.groove[t];
     if (g >= GR_A && g <= GR_C) vel = vel * GROOVE[g - GR_A][s & 15u] / 100u;
     else if (g == GR_RND) vel = vel * (74u + (rnd() >> 27)) / 100u;   /* 74 .. 105 % */
     return vel > 127u ? 127u : vel;
@@ -207,13 +217,24 @@ static void seq_tick(uint32_t frames)
 {
     uint32_t t, inc;
     while (trigq_r != trigq_w) {                /* the keys and MIDI first: they play now */
-        uint32_t x = trigq[trigq_r % 16u];
+        uint32_t x = trigq[trigq_r % 16u], n = x >> 10 & 255u;
         trigq_r++;
-        if ((x & 7u) == TRK_BASS) BA.note_in = (uint8_t)(x >> 10);
-        voice_trigger(x & 7u, x >> 3 & 127u, 0);
+        if ((x & 7u) == TRK_BASS) { BA.note_in = (uint8_t)n; voice_trigger(TRK_BASS, x >> 3 & 127u, 0); }
+        else if (n) {                           /* a drum at a note (MIDI MULTI): its TUNE for it */
+            uint8_t lk[NKNOB];
+            uint32_t i;
+            for (i = 0; i < NKNOB; i++) lk[i] = NOLOCK;
+            lk[VP_TUNE] = (uint8_t)(n - 1u);
+            voice_trigger(x & 7u, x >> 3 & 127u, lk);
+        } else voice_trigger(x & 7u, x >> 3 & 127u, 0);
     }
     if (play_req) { play_req = 0; seq_start(); }
     if (stop_req) { stop_req = 0; playing = 0; }
+    {                                           /* MUTE as SOUND: the voices not heard */
+        uint32_t m = 0;
+        if (opt_mute_snd) for (t = 0; t < NTRK; t++) if (!trk_live(t)) m |= 1u << t;
+        voice_mute = (uint8_t)m;
+    }
     lfo_tick(frames);
     if (!playing) return;
     inc = tempo_inc * frames;
@@ -247,12 +268,12 @@ static void seq_tick(uint32_t frames)
     if (S.frac >= Q24) {
         S.frac -= Q24;
         gstep++;
-        if (gstep % 16u == 0u) {
+        if (gstep % (P.mlen && P.mlen <= 64u ? P.mlen : 16u) == 0u) {   /* the bar, or MASTER */
             uint32_t np = 0xFF;
             if (P.chain >= 2u) { S.chain_pos = (uint8_t)((S.chain_pos + 1u) % (P.chain > NPAT ? NPAT : P.chain)); np = S.chain_pos; }
             else if (next_pat < NPAT) { np = next_pat; next_pat = 0xFF; }
-            if (np < NPAT) {
-                cur_pat = (uint8_t)np;
+            if (np < NPAT || (P.mlen && P.mlen <= 64u)) {   /* (MASTER: every track from its start, a new pattern or not) */
+                if (np < NPAT) cur_pat = (uint8_t)np;
                 trk_reset();
                 for (t = 0; t < NTRK; t++) S.t[t].frac = S.frac;   /* (in step with the bar) */
             }

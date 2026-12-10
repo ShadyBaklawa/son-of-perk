@@ -1,0 +1,62 @@
+# Son of Perk 0.8: the HD-01 extras by ear. A1 plays; V3 becomes CHORD (STAB, then STRUM and WIDE, the chord
+# changed); V4 becomes DIGI (LONG, then BYTES, TIMBRE swept); both fed to the delay, TONE VINTAGE and SYNC 1/8D;
+# SEQ: V4 rotated, MASTER 12; SEL + pattern B at once; the tempo up to ~175
+100 btn 12
+7500 keys 0x20
+7600 keys 0
+7700 btn 8
+7800 enc 1 9
+8000 shot
+11250 enc 5 -11
+11400 shot
+15000 enc 1 1
+15100 enc 5 18
+15300 shot
+16900 enc 4 6
+18750 enc 1 1
+18850 enc 5 4
+20000 shot
+22500 keys 0x100
+22600 keys 0
+22700 enc 1 9
+23000 enc 4 4
+23500 enc 4 4
+24000 enc 4 4
+24500 enc 4 -4
+25000 enc 4 -4
+26250 enc 1 2
+26500 shot
+28000 enc 4 3
+29500 btn 6
+29600 enc 4 12
+29700 keys 0x20
+29800 keys 0
+29900 btn 8
+30000 btn 6
+30100 enc 4 12
+30500 btn 2
+30600 enc 5 2
+30700 enc 3 4
+30800 enc 0 1
+30900 enc 5 8
+31200 shot
+37500 btn 11
+37600 keys 0x100
+37700 keys 0
+37800 enc 0 1
+37900 enc 4 1
+39700 enc 4 1
+41000 enc 0 1
+41100 enc 5 4
+41500 shot
+45000 btndown 3
+45700 keys 0x8000
+45800 keys 0
+45900 btnup 3
+46200 shot
+50000 enc 2 4
+50300 enc 2 4
+50600 enc 2 4
+50900 enc 2 4
+51200 shot
+58000 end

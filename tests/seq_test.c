@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Son of Perk: the sequencer: ratchets, conditions, chances, clocks, directions, the chain, locks, the LFO.
+/* Son of Perk: the sequencer: ratchets, conditions, chances, clocks, directions, the chain, locks, the LFO; the bass;
+ * (0.8) inverse odds, the master length, velocities, mute as sound, a drum at a note.
  *   cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/seq_test tests/seq_test.c && build/host/seq_test */
 #include <stdio.h>
 #include <string.h>
@@ -8,6 +9,8 @@ static project_t P;
 #include "perk_dsp.h"
 #include "perk_voice.c"
 #include "perk_seq.c"
+#include "perk_bit.c"
+#include "perk_fx.c"
 
 static int fails;
 static void check(const char *what, int ok, long got)
@@ -183,6 +186,61 @@ int main(void)
         check("no slide: the next note starts its envelope again (from silence)", low == 0u, (long)(low >> 20));
         check("no slide: and its pitch jumps (no glide)", BA.pitch == (45 << 12), BA.pitch >> 8);
     }
+    /* 0.8: the HD-01 extras */
+    /* ODDS INVERSE: 1/4 plays on the 4th pass, not the 1st; 3/4 skips the first, not the last */
+    reset(); P.pat[0].step[0][0] = ST_ON; P.pat[0].xstep[0][0] = C_1_4 << 3;
+    P.pat[0].step[2][0] = ST_ON; P.pat[0].xstep[2][0] = C_3_4 << 3;
+    opt_odds_inv = 1;
+    {
+        uint32_t when = 0, b, skipped = 99;
+        for (b = 0; b < 4u; b++) { run16(16); if (hits[0]) when = b + 1u; if (!hits[2]) skipped = b + 1u; }
+        check("odds inverse: 1/4 plays on the 4th pass", when == 4u, (long)when);
+        check("odds inverse: 3/4 leaves out the 1st pass", skipped == 1u, (long)skipped);
+    }
+    opt_odds_inv = 0;
+    /* MASTER 12: every track starts again every 12 16ths (a 16-step track with a hit on step 13 never reaches it) */
+    reset(); P.mlen = 12; P.pat[0].step[0][12] = ST_ON; P.pat[0].step[1][0] = ST_ON;
+    run16(48); check("master 12: step 13 never plays", hits[0] == 0u, hits[0]);
+    check("master 12: step 1 plays every 12 (4 times in 48)", hits[1] == 4u, hits[1]);
+    reset(); P.mlen = 0; P.pat[0].step[0][12] = ST_ON; run16(48); check("master off: step 13 every bar", hits[0] == 3u, hits[0]);
+    /* MASTER and a pattern change: the change waits for the master length */
+    reset(); P.mlen = 8; P.pat[1].step[0][0] = ST_ON; run16(1); next_pat = 1; run16(8);
+    check("master 8: the next pattern starts after 8 16ths", cur_pat == 1u, cur_pat);
+    /* a recorded velocity is the step's level (an accent still full) */
+    reset(); P.pat[0].step[0][0] = ST_ON; P.pat[0].vel[0][0] = 40; run16(1);
+    check("a step's velocity 40: the hit's level", V[0].vel == 40 * 258, V[0].vel);
+    reset(); P.pat[0].step[0][0] = ST_ON | ST_ACC; P.pat[0].vel[0][0] = 40; run16(1);
+    check("an accent with a velocity: full", V[0].vel == 127 * 258, V[0].vel);
+    /* MUTE as SOUND: a muted drone goes silent; as TRIGS it rings on */
+    {
+        int32_t mix[32], snd[32];
+        uint32_t f, b;
+        int32_t pk;
+        for (b = 0; b < 2u; b++) {
+            reset(); P.vp[1][VP_DECAY] = 127; P.pat[0].step[1][0] = ST_ON; run16(2);
+            P.mute = 2; opt_mute_snd = (uint8_t)b; pk = 0;
+            for (f = 0; f < 44100u; f += 32u) {
+                uint32_t i;
+                memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
+                seq_tick(32); voices_render(mix, snd, 32);
+                if (f > 22050u) for (i = 0; i < 32u; i++) if ((mix[i] < 0 ? -mix[i] : mix[i]) > pk) pk = mix[i] < 0 ? -mix[i] : mix[i];
+            }
+            if (b) check("mute SOUND: the muted drone is silent", pk < 50, pk);
+            else check("mute TRIGS: the muted drone rings on", pk > 2000, pk);
+        }
+        opt_mute_snd = 0;
+    }
+    /* a drum struck at a note (MIDI MULTI): its TUNE for that note */
+    reset(); trig_note(1, 100, 51u); run16(1);
+    check("a drum at a note: the TUNE locked to it", V[1].q[VP_TUNE] == 50u, V[1].q[VP_TUNE]);
+    /* the delay's SYNC: its time in notes of the tempo, at most what the line holds */
+    reset(); tempo_x10 = 1200u;
+    P.fx[FX_DSYNC] = 9; check("delay SYNC 1/4 at 120: 22050 frames", dl_target_q8() >> 8 == 22050u, (long)(dl_target_q8() >> 8));
+    P.fx[FX_DSYNC] = 4; check("delay SYNC 1/8T at 120: 7350 frames", dl_target_q8() >> 8 == 7350u, (long)(dl_target_q8() >> 8));
+    P.fx[FX_DSYNC] = 8; check("delay SYNC 1/8D at 120: 16537 frames", dl_target_q8() >> 8 == 16537u, (long)(dl_target_q8() >> 8));
+    P.fx[FX_DSYNC] = 15; check("delay SYNC 1/1 at 120 (2 s): as long as the line holds", dl_target_q8() >> 8 == DL_LEN - 8u, (long)(dl_target_q8() >> 8));
+    P.fx[FX_DSYNC] = 0; P.fx[FX_DTIME] = 127; P.fx[FX_DRANGE] = 1;
+    check("delay SYNC off: the TIME knob's", dl_target_q8() >> 8 == 44100u, (long)(dl_target_q8() >> 8));
     printf(fails ? "SEQ TEST FAILED (%d)\n" : "SEQ TEST PASSED\n", fails);
     return fails != 0;
 }

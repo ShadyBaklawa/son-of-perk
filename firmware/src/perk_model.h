@@ -34,8 +34,8 @@ enum { VCF_LP, VCF_BP, VCF_HP };
 
 /* the master: the delay, its modulation, the compressor, the output; the LFO */
 enum {
-    FX_DTIME, FX_DFB, FX_DRANGE, FX_DTONE,      /* delay: time, feedback, SHORT / LONG, DARK / BRIGHT */
-    FX_DRATE, FX_DDEPTH, FX_DRET, FX_DPAD,      /* its own sine LFO on the time; the return level */
+    FX_DTIME, FX_DFB, FX_DRANGE, FX_DTONE,      /* delay: time, feedback, SHORT / LONG, DARK / BRIGHT / VINTAGE */
+    FX_DRATE, FX_DDEPTH, FX_DRET, FX_DSYNC,     /* its own sine LFO on the time; the return level; its time synced (0: off) */
     FX_CTHR, FX_CAMT, FX_CREL, FX_CGAIN,        /* compressor: threshold, amount, release, make-up gain */
     FX_MDRIVE, FX_VOL, FX_PAD1, FX_PAD2,        /* master drive, volume */
     FX_LSHAPE, FX_LRATE, FX_LSYNC, FX_LLEVEL,   /* the LFO: shape, rate (free) or length (synced), sync, master level */
@@ -74,6 +74,7 @@ typedef struct {
     uint8_t step[NTRK][NSTEP];                  /* ST_ bits */
     uint8_t xstep[NTRK][NSTEP];                 /* ratchet and condition */
     uint8_t lock[NTRK][NSTEP][NKNOB];           /* a step's knob values (NOLOCK: the voice's own; the bass's TUNE: the note) */
+    uint8_t vel[NTRK][NSTEP];                   /* a step's velocity as recorded from MIDI (0: none, the step's own) */
 } pattern_t;
 
 typedef struct {
@@ -84,7 +85,9 @@ typedef struct {
     uint8_t dir[NTRK];                          /* DIR_ */
     uint8_t shuf[NTRK];                         /* 0..15: swing per track */
     uint8_t groove[NTRK];                       /* GR_ */
-    uint8_t bpm, chain, glide, pad0;            /* 40..250; the chain: 1 = off, 2..16 patterns from A1; glide 0..127 */
+    uint8_t chain, glide, mlen, pad0;           /* the chain: 1 = off, 2..16 patterns from A1; glide 0..127; the master
+                                                 * length: 0 = off (a bar), 1..64 16ths */
+    uint16_t bpm;                               /* 20..420 */
     uint8_t mute, solo;                         /* bit per track */
     uint8_t vp[NTRK][NVP];
     uint8_t ldep[NTRK][NKNOB];                  /* the LFO's depth on each knob of each voice (LDEP_0: none) */
@@ -95,6 +98,7 @@ typedef struct {
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
 } project_t;
 #define PROJ_MAGIC 0x35504F53u                  /* "SOP5": five tracks (0.8) */
+#define NALGO(v) ((v) == 2u || (v) == 3u ? 4u : 3u)   /* algorithms of a voice: V3 and V4 have a fourth (CHORD, DIGI) */
 _Static_assert(sizeof(project_t) < 16372u, "a project is one slot (4 sectors)");
 
 /* the projects saved before the bass (0.5 .. 0.7: four tracks); they load into the new one with the bass silent */
