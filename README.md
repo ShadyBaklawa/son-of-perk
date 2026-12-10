@@ -118,6 +118,9 @@ the next built-in kit into the four voices (the pattern stays); **SEL + GLO** sw
 KIT page, K1 picks a kit: SAVE keeps the four voices, the bass, their LFO depths and the master section as the user kit picked,
 SEL + SAVE loads the kit picked. Each empty project slot starts with its own kit.
 
+<p align="center"><img src="docs/showcase/sop-presets.png" alt="The 16 factory presets as cards: each name, 2.5 seconds of its sound as a scope and a 16-band spectrum. Kits in orange, full presets in red" width="900"></p>
+<p align="center"><sub>Each card is 2.5 s of the preset playing in the real firmware (<code>tools/make_presets.py</code>).</sub></p>
+
 ## The screen
 
 One industrial style in three views, with the 5 × 16 LED grid in the same place in each:

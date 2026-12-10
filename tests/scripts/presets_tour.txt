@@ -1,0 +1,67 @@
+# Son of Perk: the 16 factory presets in turn (SEL + HOME every 3 s), for tools/make_presets.py
+100 btn 12
+1000 btndown 3
+1020 btn 8
+1040 btnup 3
+3500 shot
+4000 btndown 3
+4020 btn 8
+4040 btnup 3
+6500 shot
+7000 btndown 3
+7020 btn 8
+7040 btnup 3
+9500 shot
+10000 btndown 3
+10020 btn 8
+10040 btnup 3
+12500 shot
+13000 btndown 3
+13020 btn 8
+13040 btnup 3
+15500 shot
+16000 btndown 3
+16020 btn 8
+16040 btnup 3
+18500 shot
+19000 btndown 3
+19020 btn 8
+19040 btnup 3
+21500 shot
+22000 btndown 3
+22020 btn 8
+22040 btnup 3
+24500 shot
+25000 btndown 3
+25020 btn 8
+25040 btnup 3
+27500 shot
+28000 btndown 3
+28020 btn 8
+28040 btnup 3
+30500 shot
+31000 btndown 3
+31020 btn 8
+31040 btnup 3
+33500 shot
+34000 btndown 3
+34020 btn 8
+34040 btnup 3
+36500 shot
+37000 btndown 3
+37020 btn 8
+37040 btnup 3
+39500 shot
+40000 btndown 3
+40020 btn 8
+40040 btnup 3
+42500 shot
+43000 btndown 3
+43020 btn 8
+43040 btnup 3
+45500 shot
+46000 btndown 3
+46020 btn 8
+46040 btnup 3
+48500 shot
+49000 end
