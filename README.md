@@ -153,9 +153,17 @@ passes MIDI on, CLOCK ALWAYS sends the clock while stopped. See the manual.
 
 ## Install
 
-Son of Perk isn't released yet. When it is, its installer page and the FM-1 Firmware Hub will install it with one
-click, like other FM-1 firmwares. Its identity is FM-1_847, and its projects are its own: they don't touch another
-firmware's.
+**Son of Perk 0.9 is out:** [release v0.9](https://github.com/ShadyBaklawa/son-of-perk/releases/tag/v0.9).
+
+1. Download **son-of-perk-0.9-installer.html** from the release and open it in Chrome or Edge on a computer.
+2. Connect the FM-1, switched on, straight to the computer with a USB data cable.
+3. Press **Install**, allow MIDI when the browser asks, and wait until it says it's done. Don't unplug part way.
+
+The FM-1 Firmware Hub listing (one click, no download) is on its way. The release also has the bare
+`son-of-perk-0.9.fwsc` for other installers, and `SHA256SUMS`.
+
+Its identity is FM-1_847, and its projects are its own: they don't touch another firmware's. **Back to stock:**
+M-VAVE's V15 installer (or the Hub's *Back to official V15*), or hold OCT− at power-on for USB rescue.
 
 ## Build
 
