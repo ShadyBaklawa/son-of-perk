@@ -1,5 +1,5 @@
 {
-  "what": "A four-voice drum synth: every voice has the same eight knobs (tune, decay, two shape knobs, filter, drive, send, level) and nine sounds from three algorithms: folded, wavetable and FM kicks, snares, claps, plucked strings, noise and metal. Drone mode, a BBD-style delay and a compressor.",
+  "what": "Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or endorsed by Erica Synths.",
   "kinds": [
     "groove"
   ],

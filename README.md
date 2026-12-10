@@ -1,9 +1,11 @@
 # Son of Perk
 
-A four-voice drum synthesizer for the **M-VAVE FM-1**. Original GPL-3.0 firmware: every sound is synthesised by its
-own code, with no samples.
+**Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or
+endorsed by Erica Synths.**
 
-> **Status: 0.4 in progress, not tested on an FM-1 yet.** Everything below runs on the computer
+Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples.
+
+> **Status: 0.5 with the new screen, not tested on an FM-1 yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
@@ -132,5 +134,6 @@ Built on [Dinghy](https://github.com/zvenson/dinghy) (zvenson), which is built o
 [Felucca](https://github.com/hugelton/Felucca) (Leo Kuroshita) and [SLOOP](https://github.com/isod89/sloop-fm1)
 (isod89). The build and install tools come from KALK by the same author. See `LICENSING.md`.
 
-Son of Perk is an independent work inspired by four-voice hybrid drum machines. It is not made or endorsed by any
-instrument maker.
+Son of Perk is an independent work inspired by the workflow of the Erica Synths Perkons HD-01. It is not affiliated
+with or endorsed by Erica Synths, and uses none of their code, samples or artwork. Perkons and Erica Synths are their
+owners' trademarks, named here only to describe what inspired it.
