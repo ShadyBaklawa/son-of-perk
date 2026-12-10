@@ -680,7 +680,7 @@ static uint32_t screen_sig(void)
     {   /* the meters and scopes: about 12 frames a second while anything sounds (a frame is ~115 KB to the LCD) */
         uint32_t t, loud = out_peak > 200;
         for (t = 0; t < NTRK; t++) loud |= vpeak[t] > 200;
-        if (loud || playing) h += (fm1_ms / 80u) * 104729u + D.cgain;
+        if (loud || playing) h += (fm1_ms / 80u) * 104729u;
     }
     uint32_t i, k;
     for (i = 0; i < NTRK * NSTEP; i++) {
