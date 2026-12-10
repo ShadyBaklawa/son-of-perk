@@ -32,6 +32,7 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
 {
     uint32_t i, fb = P.fx[FX_DFB], ret = P.fx[FX_DRET], depth = P.fx[FX_DDEPTH];
     int32_t opk = 0;
+    bit_block();
     int32_t fbq = (int32_t)(fb * 290u);         /* 0 .. ~1.12 */
     int32_t retq = (int32_t)(ret * ret * 32767u / 16129u);
     int32_t tone = P.fx[FX_DTONE] ? 26000 : 9000;   /* the loop's low pass: BRIGHT / DARK */
@@ -72,6 +73,8 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
             D.w = D.w + 1u < DL_LEN ? D.w + 1u : 0u;
             x += MUL15(d, retq);
         }
+        /* ---- BIT (perk_bit.c) */
+        x = bit_run(x);
         /* ---- master drive */
         if (md) x = soft15((int32_t)(((int64_t)x * mdg) >> 8));
         /* ---- compressor */

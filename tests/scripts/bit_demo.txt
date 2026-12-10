@@ -1,0 +1,40 @@
+# Son of Perk: the BIT effect on the demo. BIT page: MIX up, bits 0 and 1 off (the white keys), a rotate; then the
+# rate, the threshold and "++", the filters, the stutter (HOLD, a size, backwards), the LFO on the rate
+100 btn 12
+500 btn 2
+600 btn 2
+700 btn 2
+800 btn 2
+900 btn 2
+1000 btn 2
+1200 enc 5 100
+2000 shot
+2500 keys 0x1000
+2580 keys 0
+2700 keys 0x800
+2780 keys 0
+3600 enc 4 2
+4500 shot
+4900 enc 4 -2
+5000 btn 2
+5300 enc 5 8
+6500 shot
+7500 btn 2
+7600 enc 2 -22
+7700 enc 4 -19
+9000 shot
+9500 btn 2
+9600 enc 3 -14
+10500 shot
+11000 btn 2
+11500 enc 2 1
+12000 enc 3 -4
+12500 shot
+13500 enc 4 -21
+15000 enc 2 -1
+16000 btn 2
+16100 enc 2 1
+16200 enc 3 13
+17500 shot
+19500 btn 12
+19800 end

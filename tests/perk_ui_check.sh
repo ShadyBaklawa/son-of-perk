@@ -76,3 +76,24 @@ check("SEL + ARP: RANDOM ALL on top, a kick on step 1", top_msg(r) > 30 and on(r
 check("SEL + GLO right after: swapped back (a message)", top_msg(shot(5100)) > 30, top_msg(shot(5100)))
 sys.exit(0 if ok else 1)
 PY
+# part 3 (tests/scripts/bit_demo.txt): the BIT page, its keys, the stutter
+rm -f build/host/perk-*.png
+sh tests/run_host.sh tests/scripts/bit_demo.txt > /dev/null
+python3 - <<'PY'
+import sys, wave, array
+from PIL import Image
+def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")
+def sx(s): return 12 + s * 13 + s // 4
+def bitbox(im, s): return im.getpixel((2 * (sx(s) + 1), 2 * 141))
+ok = True
+def check(name, cond, got=""):
+    global ok
+    print(("ok   " if cond else "FAIL ") + name + (("  (" + str(got) + ")") if not cond else "")); ok &= bool(cond)
+a, b = shot(2000), shot(4500)
+check("BIT page: all 8 bits active, none inverted", all(bitbox(a, s)[0] > 200 for s in range(8)) and all(bitbox(a, s)[0] < 100 for s in range(8, 16)), bitbox(a, 7))
+check("white keys 8 and 7 turn bits 0 and 1 off", bitbox(b, 7)[0] < 100 and bitbox(b, 6)[0] < 100 and bitbox(b, 5)[0] > 200, bitbox(b, 7))
+w = wave.open("build/host/perk.wav"); a = array.array("h", w.readframes(w.getnframes()))
+dc = sum(a) / len(a)
+check("no DC from the bits (mean under 5 %; the plain demo: under 1 %)", abs(dc) < 1640, dc)
+sys.exit(0 if ok else 1)
+PY

@@ -6,7 +6,7 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.5 with the new screen, not tested on an FM-1 yet.** Everything below runs on the computer
+> **Status: 0.7 test builds. The 0.5 build installed and ran on an FM-1; the newer features are not tested on one yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
@@ -39,7 +39,11 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
 - **MASTER:** DRIVE and VOLUME (64 = x1, up to x4, then a peak limiter and a soft clip: loud without clipping hard).
 - **LFO:** one for all voices. SHAPE (sine, ramp, triangle, pulse, double-decay saw, saw, random), RATE (0.1–20 Hz, or
   1/8 bar … 8 bars when synced), SYNC, LEVEL. Each voice picks the knob it moves and how much on its LFO page.
-- **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive); again: back as they were.
+- **BIT** (6 pages): a bit-level destroyer on the bus: 8-bit ACTIVE / INVERT masks (on the BIT page the white keys
+  are the bits), rotate, nibble swap, error, per-bit delays, sample-rate reduction, a threshold clipper with separate
+  levels for the clipped and the cut-off part, pre / post filters, a tuned stutter (HOLD, SIZE, SPEED), and LFO /
+  envelope modulation. Inspired by Reaktor's Bit Designer; an original effect. See the manual.
+- **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive, BIT); again: back as they were.
 
 ## The sequencer
 

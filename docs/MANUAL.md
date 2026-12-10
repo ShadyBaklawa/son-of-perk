@@ -6,7 +6,7 @@ endorsed by Erica Synths.
 Son of Perk is free GPL-3.0 firmware for the **M-VAVE FM-1**. It turns the FM-1 into a four-voice drum synthesizer
 with a 4-track step sequencer. Every sound is synthesised in real time; there are no samples.
 
-> Version 0.5. Not yet tested on an FM-1.
+> Version 0.7 (test builds). The 0.5 build installed and ran on an FM-1; the newer features are not tested on one yet.
 
 ---
 
@@ -83,15 +83,39 @@ Each of the four voices has **the same eight knobs** on two pages:
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
 | MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | | |
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
+| BIT … MOD | see BIT below | | | |
 
 - **The delay** is a bucket-brigade-style echo. Its time glides when you turn it. Feedback can run away, softly.
 - **The LFO** is shared by all four voices. Its shapes are sine, ramp, triangle, pulse, double-decay saw, saw and
   random. RATE runs 0.1–20 Hz free, or 1/8 bar to 8 bars when synced. Each voice picks its own target knob and depth
   on its own LFO page, and all eight knobs can have their own depth.
-- **SEL + FX** turns off the delay, the compressor and the drive at once. Press it again to bring them back.
+- **SEL + FX** turns off the delay, the compressor, the drive and BIT at once. Press it again to bring them back.
 
-The signal flows from the voices (each with its filter and drive) into the delay send, then through the master drive
-and the compressor to the output.
+The signal flows from the voices (each with its filter and drive) into the delay send; the bus with the delay's
+return goes through BIT, the master drive and the compressor to the output.
+
+### BIT (FX, pages 6–11)
+
+A digital destroyer on the master bus, after the delay's return and before the drive. It's an original effect,
+inspired by bit-level distortion tools such as the Reaktor ensemble Bit Designer.
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| BIT | ACTIVE (8 bits) | INVERT (8 bits) | SHIFT (rotate, <7 … >7) | MIX (0 = off) |
+| X | SWAP (the two nibbles) | ERROR (only what the bits changed) | SPREAD (low bits delayed) | RATE (sample rate, −12 = an octave down) |
+| CLIP | THRESH | CLIPPD (the clipped signal's level, −2 … +2) | ++ (the cut-off part's level, −2 … +2) | RES (the filters) |
+| FILT | PRE HP | PRE LP | POST LP | POST HP |
+| STUT | HOLD (loops the last note-length of sound) | SIZE (a note, C1 … C7) | SPEED (negative: backwards) | |
+| MOD | LFO> (a target) | DEPTH (+/−) | ENV> (the input's envelope, a target) | DEPTH (+/−) |
+
+- **On the BIT page, the white keys are the bits:** keys 1–8 turn ACTIVE bits 7…0 on and off, and keys 9–16 turn
+  INVERT bits 7…0 on and off. The bits are drawn above the keys.
+- **The signal path:** stutter → pre filters → rate → bits → threshold → post filters → dry / wet. The dry signal is
+  taken after the stutter.
+- A rotated or inverted bit can turn near-silence into loud noise. That's the effect, but the output's DC is taken out.
+- **SEL + FX** turns BIT off too (MIX and HOLD), and RANDOM ALL includes it (but never turns HOLD on).
+- Projects saved before BIT existed still load, with BIT off.
+
 
 ---
 

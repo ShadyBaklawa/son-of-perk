@@ -2,7 +2,6 @@
 /* Son of Perk: the project (what is saved) and the names of things. One project = one blob (< 4 KiB). */
 #pragma once
 #include <stdint.h>
-#include <stddef.h>
 
 #define NSTEP 16u
 #define NPAT 16u                                /* A1..A4 B1..B4 C1..C4 D1..D4: four banks of four */
@@ -38,6 +37,17 @@ enum {
     FX_MDRIVE, FX_VOL, FX_PAD1, FX_PAD2,        /* master drive, volume */
     FX_LSHAPE, FX_LRATE, FX_LSYNC, FX_LLEVEL,   /* the LFO: shape, rate (free) or length (synced), sync, master level */
 };
+/* the BIT effect (perk_bit.c): bits, sample rate, threshold clip, filters, a tuned stutter, its modulation */
+enum {
+    BX_ACT, BX_INV, BX_SHIFT, BX_MIX,           /* bit masks (1 = on / inverted), rotate (7 = none), dry / wet (0 = off) */
+    BX_SWAP, BX_ERR, BX_SPREAD, BX_SR,          /* nibble swap, error only, per-bit delays, rate reduction (12 = octave) */
+    BX_THR, BX_CLIP, BX_PLUS, BX_RES,           /* threshold; the clipped and the cut-off part's levels (64 = 0); res */
+    BX_PHP, BX_PLP, BX_POLP, BX_POHP,           /* pre high / low pass, post low / high pass */
+    BX_HOLD, BX_SIZE, BX_SPEED, BX_PAD,         /* stutter: on, size (a note), speed (64 = 0, 96 = x1) */
+    BX_LDST, BX_LDEP, BX_EDST, BX_EDEP,         /* the LFO and the envelope follower: a target each, depth (64 = 0) */
+    NBX
+};
+enum { BM_OFF, BM_SR, BM_SHIFT, BM_SPREAD, BM_THR, BM_PLP, BM_POLP, BM_MIX, BM_ACT, NBM };
 enum { LS_SINE, LS_RAMP, LS_TRI, LS_PULSE, LS_DDSAW, LS_SAW, LS_RANDOM, NLS };
 enum { DIR_FWD, DIR_REV, DIR_PING, DIR_RND };
 enum { GR_OFF, GR_A, GR_B, GR_C, GR_RND };
@@ -66,7 +76,12 @@ typedef struct {
     uint8_t fx[NFX];
     uint8_t pad[8];
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
+    /* (0.6) the BIT effect; a project saved before it ends at magic and loads with the BIT defaults */
+    uint8_t bx[NBX];
+    uint32_t magic2;                            /* BX_MAGIC: bx[] is valid */
 } project_t;
+#define BX_MAGIC 0x42504F53u                    /* "SOPB" */
+#define PROJ_SIZE_V05 ((uint32_t)__builtin_offsetof(project_t, bx))
 #define PROJ_MAGIC 0x33504F53u                  /* "SOP3" (nothing older was ever released) */
 _Static_assert(sizeof(project_t) < 16372u, "a project is one slot (4 sectors)");
 
