@@ -195,8 +195,8 @@ There are five tracks, one per voice and one for the bass, with 16 steps each. T
 **Editing a step** (hold the white key):
 
 - On SEQ: K1 sets **RATCHET** (x1–x5 hits in the step). K2 sets the **CONDITION**: odds 1/2 1/3 1/4 1/8 2/3 3/4
-  4/5 7/8, or chances of 10 / 25 / 50 / 90 %. With ODDS set to INVERSE (GLO > OPTIONS), an odds
-  condition plays on the passes it would leave out. On the bass, K3 sets **SLIDE**: the note glides into the next step's
+  4/5 7/8, or chances of 10 / 25 / 50 / 90 %. With ODDS set to INVERSE (GLO > OPTIONS), odds count
+  from the other end: 1/4 plays on the 4th pass instead of the 1st, and 3/4 leaves out the 1st pass instead of the 4th. On the bass, K3 sets **SLIDE**: the note glides into the next step's
   note without starting again (an S on the grid).
 - On the bass's SOUND page, K1 sets the step's **NOTE**. When stopped, you hear it as you turn.
 - On SOUND or OUT: the knobs **lock** that step's values. The step gets an amber corner, and its locked values
@@ -309,6 +309,8 @@ In both modes:
 ## 10. The screen
 
 The screen shows one of three views, depending on the section. The step grid is in the same place in all three.
+Voice and GLO pages show the page and where it is at the top (SOUND 1/4, the bass MOD 8/9, OPTIONS 3/5); FX and SEQ
+show a row of tabs with the page lit.
 
 - **Panel** (voice pages and GLO): four drawn knobs for the page, the voice's other four knobs as bars, the
   track's loop settings, and level meters for each voice and the output.

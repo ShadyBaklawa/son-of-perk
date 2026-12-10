@@ -228,6 +228,11 @@ int main(void)
             if (b) check("mute SOUND: the muted drone is silent", pk < 50, pk);
             else check("mute TRIGS: the muted drone rings on", pk > 2000, pk);
         }
+        /* unmuted after its voice ended (muted): the next hit is heard from its first sample, not faded in */
+        reset(); opt_mute_snd = 1; P.mute = 2; seq_tick(32); voice_trigger(1, 127, 0);
+        for (f = 0; f < 44100u; f += 32u) { memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd); voices_render(mix, snd, 32); }
+        P.mute = 0; seq_tick(32); voice_trigger(1, 127, 0);
+        check("mute SOUND, unmuted: the next hit not faded in", V[1].mq == 0, V[1].mq);
         opt_mute_snd = 0;
     }
     /* a drum struck at a note (MIDI MULTI): its TUNE for that note */

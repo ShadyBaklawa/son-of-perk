@@ -50,6 +50,22 @@ int main(void)
     for (v = 0; v < NTRK; v++)
         for (a = 0; a < (v < NDRUM ? NALGO(v) : 3u); a++)
             for (m = 0; m < 3u; m++) fail += (uint32_t)run(v, a, m, Q[v], 1);
+    /* DIGI's clock follows TUNE up to once a sample (it stopped at note 127 before: TUNE 76 and up the same) */
+    {
+        uint32_t tu, cl[2];
+        for (tu = 0; tu < 2u; tu++) {
+            int32_t mix[1], snd[1], h;
+            uint32_t s;
+            memset(V, 0, sizeof V);
+            memcpy(P.vp[3], Q[3], NVP); P.vp[3][VP_ALGO] = 3; P.vp[3][VP_MODE] = 0; P.vp[3][VP_DECAY] = 127;
+            P.vp[3][VP_TUNE] = tu ? 96 : 76;
+            voice_trigger(3, 127, 0);
+            h = V[3].holdc; cl[tu] = 0;
+            for (s = 0; s < 4410u; s++) { mix[0] = snd[0] = 0; voices_render(mix, snd, 1); if (V[3].holdc != h) { cl[tu]++; h = V[3].holdc; } }
+        }
+        printf("DIGI clocks in 0.1 s: TUNE 76 %u, TUNE 96 %u (at most 4410)\n", cl[0], cl[1]);
+        if (cl[1] <= cl[0] * 3u / 2u || cl[1] > 4410u) { printf("  FAIL: TUNE 96 not clocked faster than TUNE 76, or more than once a sample\n"); fail++; }
+    }
     /* a drone: DECAY 127 holds it */
     {
         uint8_t q[NVP];
