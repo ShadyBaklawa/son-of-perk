@@ -5,5 +5,6 @@
   ],
   "image": "docs/screen.png",
   "color": "#FFE23C",
-  "sounds": "own"
+  "sounds": "own",
+  "verify": "hub-898bbf49"
 }
