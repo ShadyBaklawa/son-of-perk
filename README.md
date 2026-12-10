@@ -13,7 +13,8 @@ manual is in [docs/MANUAL.md](docs/MANUAL.md).
 > **Status: 0.9. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-10).** The host tests
 > (`tests/run_host_tests.sh`) run all of it on a computer, and CI builds the FM-1 package.
 
-![the screen](docs/screen.png)
+<p align="center"><img src="docs/showcase/sop-screens.png" alt="Twelve Son of Perk screens from the real firmware: voice pages (V1 sound, chord strum, digi bytes, V2 out), the bass (sound, spectrum, mod), the sequencer (scopes, tempo), the master signal path and delay, and MIDI" width="900"></p>
+<p align="center"><sub>Every screen above is the real firmware, run on a computer by <code>tools/make_showcase.py</code>.</sub></p>
 
 ## The idea
 
