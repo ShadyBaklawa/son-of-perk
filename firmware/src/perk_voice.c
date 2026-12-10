@@ -42,6 +42,14 @@ typedef struct {
 static voice_t V[NTRK];
 static int16_t ks_buf[KS_LEN];                  /* V3's string */
 static volatile uint8_t hit_flash[NTRK];        /* the screen: a voice was struck */
+/* the screen's telemetry: each voice's peak (falling slowly) and a scope of its last ~260 ms (a point every 8 blocks:
+ * the loudest sample in them, signed) */
+#define SCOPE_N 48u
+static volatile int16_t scope[NTRK][SCOPE_N];
+static volatile uint8_t scope_w;
+static volatile int32_t vpeak[NTRK];
+static int32_t scope_acc[NTRK];
+static uint8_t scope_div;
 static volatile int32_t lfo_now;                /* the LFO now, Q15 (perk_seq.c), and its master level */
 
 /* the knobs as they sound: the voice's own, or the last step's lock; GLIDE eases the eight knobs toward that; then
@@ -341,8 +349,9 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
     for (v = 0; v < NTRK; v++) {
         voice_t *o = &V[v];
         int32_t g;
+        int32_t pk = 0;
         voice_params(v);
-        if (!o->on && !o->dc) continue;
+        if (!o->on && !o->dc) { vpeak[v] -= vpeak[v] >> 4; continue; }
         g = MUL15(o->vel ? o->vel : 32767, o->lv);
         for (i = 0; i < n; i++) {
             int32_t x = o->on ? voice_src(o, v) : 0, y;
@@ -365,13 +374,25 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
             o->dc -= o->dc >> 5;
             if (o->dc > -4 && o->dc < 4) o->dc = 0;
             o->last = y;
+            if ((y < 0 ? -y : y) > (pk < 0 ? -pk : pk)) pk = y;
             mix[i] += y;
             send[i] += MUL15(y, o->snd);
+        }
+        {
+            int32_t a = pk < 0 ? -pk : pk;
+            vpeak[v] = a > vpeak[v] ? a : vpeak[v] - (vpeak[v] >> 4);
+            if (a > (scope_acc[v] < 0 ? -scope_acc[v] : scope_acc[v])) scope_acc[v] = pk;
         }
         /* done when the envelope (and the string, and the clap's bursts) are spent */
         if (o->on && !o->drone && o->att == 0u && o->env < (ENV_ONE >> 12) &&
             !(o->eng == A_CLAP && o->bursts > 1u) && !(o->eng == A_SNARE && o->nenv >= (ENV_ONE >> 12))) {
             o->on = 0; o->last = 0;
         }
+    }
+    if (++scope_div >= 8u) {
+        uint32_t w = (scope_w + 1u) % SCOPE_N;
+        scope_div = 0;
+        for (v = 0; v < NTRK; v++) { scope[v][w] = (int16_t)clampi(scope_acc[v], -32767, 32767); scope_acc[v] = 0; }
+        scope_w = (uint8_t)w;
     }
 }

@@ -8,11 +8,13 @@ sh tests/run_host.sh tests/scripts/ui.txt >/dev/null
 python3 - <<'PY'
 import sys
 from PIL import Image
-GRID_Y, ROW_H = 52, 34                                  # (perk.c)
+GRID_Y, GRID_P = 128, 11                                # (perk.c: the same in every view)
+def sx(s): return 12 + s * 13 + s // 4                  # a step's left edge
 def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")   # (480 x 480: the screen x 2)
-def px(im, t, s, top=False): return im.getpixel((2 * (8 + s * 14 + 6), 2 * (GRID_Y + t * ROW_H + (1 if top else 16))))
+def px(im, t, s): return im.getpixel((2 * (sx(s) + 2), 2 * (GRID_Y + t * GRID_P + 2)))  # (clear of the marks)
 def on(im, t, s): return max(px(im, t, s)) > 120
-def row(im, t): return "".join(("X" if min(px(im, t, s, True)) > 240 else "#") if on(im, t, s) else "." for s in range(16))
+def acc(c): return c[0] > 200 and c[1] < 80               # red: an accent
+def row(im, t): return "".join(("X" if acc(px(im, t, s)) else "#") if on(im, t, s) else "." for s in range(16))
 ok = True
 def check(name, cond, got=""):
     global ok
@@ -20,7 +22,7 @@ def check(name, cond, got=""):
 a = shot(600)
 check("V3 selected, tap: step 2 on", on(a, 2, 1), row(a, 2))
 b = shot(1300)
-check("hold: step 3 on and accented (white top)", row(b, 2)[:5] == ".#X.X", row(b, 2))
+check("hold: step 3 on and accented (red)", row(b, 2)[:5] == ".#X.X", row(b, 2))
 m = px(shot(1500), 2, 4)
 check("ENV mutes V3: its steps grey", abs(m[0] - m[1]) < 20 and abs(m[1] - m[2]) < 20, str(m))
 c = shot(1900)
@@ -32,10 +34,11 @@ e = shot(2900)
 check("SEL + SAVE loads the saved project: the change is gone", row(e, 2)[:5] == ".#X.X", row(e, 2))
 f = shot(3400 - 100)
 check("a step held on SEQ: K1 ratchet x3 (notches), K2 a condition (a dot)",
-      max(f.getpixel((2 * 37, 2 * 145))) < 40 and max(f.getpixel((2 * 42, 2 * 133))) < 40 and on(f, 2, 2), str(f.getpixel((2 * 37, 2 * 145))))
+      max(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 7)))) < 40 and max(f.getpixel((2 * (sx(2) + 5), 2 * (GRID_Y + 2 * GRID_P + 3)))) < 40 and on(f, 2, 2),
+      str(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 7)))))
 g = shot(4000)
-lk = g.getpixel((2 * 74, 2 * 127))
-check("a step held on SOUND + K1: a lock (a yellow corner), the step still on", lk[0] > 200 and lk[1] > 180 and lk[2] < 120 and on(g, 2, 4), str(lk))
+lk = g.getpixel((2 * (sx(4) + 9), 2 * (GRID_Y + 2 * GRID_P + 1)))
+check("a step held on SOUND + K1: a lock (an amber corner), the step still on", lk[0] > 200 and lk[1] > 180 and lk[2] < 120 and on(g, 2, 4), str(lk))
 def top_msg(im): return sum(1 for x in range(140, 340) for y in range(4, 30) if (lambda c: c[0] > 200 and c[1] > 180 and c[2] < 120)(im.getpixel((x, y))))
 check("SEL + HOME: a kit's name on top", top_msg(shot(4300)) > 30, str(top_msg(shot(4300))))
 check("SEL + FX: FX OFF on top", top_msg(shot(4600)) > 30, str(top_msg(shot(4600))))
@@ -47,9 +50,10 @@ sh tests/run_host.sh tests/scripts/ui2.txt > build/host/ui2.log
 python3 - <<'PY'
 import sys
 from PIL import Image
-GRID_Y, ROW_H = 52, 34
+GRID_Y, GRID_P = 128, 11
+def sx(s): return 12 + s * 13 + s // 4
 def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")
-def px(im, t, s): return im.getpixel((2 * (8 + s * 14 + 6), 2 * (GRID_Y + t * ROW_H + 16)))
+def px(im, t, s): return im.getpixel((2 * (sx(s) + 2), 2 * (GRID_Y + t * GRID_P + 2)))  # (clear of the marks)
 def on(im, t, s): return max(px(im, t, s)) > 120
 def n_on(im, t): return sum(on(im, t, s) for s in range(16))
 def top_msg(im): return sum(1 for x in range(140, 340) for y in range(4, 30) if (lambda c: c[0] > 200 and c[1] > 180 and c[2] < 120)(im.getpixel((x, y))))

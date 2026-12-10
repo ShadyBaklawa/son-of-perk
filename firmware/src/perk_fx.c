@@ -15,6 +15,7 @@ static struct {
     int32_t t_q8, lp, hp;                       /* the read time now (frames Q8, gliding); the loop's tone filters */
     int32_t cenv, cgain;                        /* compressor: the level it follows, the gain now (Q15) */
 } D = {.cgain = 32767};
+static volatile int32_t out_peak;               /* the screen: the master output's peak, falling slowly */
 
 static uint32_t dl_target_q8(void)              /* frames, Q8 */
 {
@@ -26,6 +27,7 @@ static uint32_t dl_target_q8(void)              /* frames, Q8 */
 static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t n)
 {
     uint32_t i, fb = P.fx[FX_DFB], ret = P.fx[FX_DRET], depth = P.fx[FX_DDEPTH];
+    int32_t opk = 0;
     int32_t fbq = (int32_t)(fb * 290u);         /* 0 .. ~1.12 */
     int32_t retq = (int32_t)(ret * ret * 32767u / 16129u);
     int32_t tone = P.fx[FX_DTONE] ? 26000 : 9000;   /* the loop's low pass: BRIGHT / DARK */
@@ -85,7 +87,9 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
             x = (int32_t)(((int64_t)x * make) >> 15);
         }
         x = limit15(MUL15(x, vol));
+        if ((x < 0 ? -x : x) > opk) opk = x < 0 ? -x : x;
         out[2u * i] = x;
         out[2u * i + 1u] = x;
     }
+    out_peak = opk > out_peak ? opk : out_peak - (out_peak >> 4);
 }

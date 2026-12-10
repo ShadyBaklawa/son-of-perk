@@ -124,11 +124,6 @@ enum { F_NUM, F_DECAY, F_HZ, F_LIST, F_PCT, F_PLAIN, F_OMNI, F_DTIME, F_RAT, F_L
 typedef struct { uint8_t *p; const char *name; int32_t min, max; uint8_t fmt; const char *const *list; } pval_t;
 
 static const char *const TRK_NAME[NTRK] = {"V1", "V2", "V3", "V4"};
-static const uint16_t TRK_COL[NTRK] = {RGB(255, 90, 50), RGB(255, 196, 40), RGB(70, 210, 255), RGB(190, 120, 255)};
-#define C_BOLT RGB(255, 226, 60)
-#define C_GREY RGB(120, 120, 130)
-#define C_DARK RGB(34, 34, 40)
-#define C_REC RGB(255, 60, 60)
 
 static const char *const L_VCF[] = {"LP", "BP", "HP"};
 static const char *const L_ALGO_N[] = {"1", "2", "3"};
@@ -303,121 +298,374 @@ static uint32_t msg_until;
 static void say(const char *s) { put_s(msg, s); msg_until = fm1_ms + 1400u; }
 static char *pat_name(char *d, uint32_t p) { *d++ = (char)('A' + p / 4u % 4u); *d++ = (char)('1' + p % 4u); *d = 0; return d; }
 
-/* ======================================================================== the screen */
-#define KNOB_Y 197
-#define GRID_Y 52
-#define ROW_H 34
+/* ======================================================================== the screen
+ * Three views in one style (black panel, white legends, orange LEDs, amber for what is being edited):
+ *   PANEL      the voice pages and GLO: four drawn knobs, the other page's values, the grid, the voices' meters
+ *   TELEMETRY  SEQ: four channels (a scope, a meter, the main knobs), the grid, the page's values
+ *   SIGNAL     FX: the path from the voices through the delay, drive and compressor to the output, live
+ * The screen is drawn in three strips of 80 rows; everything is drawn in each, clipped. */
+#include "perk_font5.h"
+#define I_WHITE RGB(225, 225, 220)
+#define I_GREY RGB(105, 105, 105)
+#define I_DARK RGB(44, 44, 44)
+#define I_PANEL RGB(22, 22, 22)
+#define I_OFF RGB(14, 14, 14)
+#define I_ORANGE RGB(255, 110, 20)
+#define I_RED RGB(230, 40, 30)
+#define I_AMBER RGB(255, 190, 40)
+#define I_HEAD RGB(205, 205, 200)
+
+static int32_t t5(int32_t x, int32_t y, const char *s, uint16_t c)   /* the 5x7 font; returns the end x */
+{
+    for (; *s; s++, x += 6) {
+        uint32_t ch = (uint8_t)*s, r, i;
+        if (ch >= 'a' && ch <= 'z') ch -= 32u;
+        if (ch < 32u || ch > 95u) ch = '?';
+        for (r = 0; r < 7u; r++) {
+            uint32_t bits = FONT5[ch - 32u][r];
+            for (i = 0; i < 5u; i++) if (bits >> (4u - i) & 1u) cv_pset(x + (int32_t)i, y + (int32_t)r, c);
+        }
+    }
+    return x;
+}
+static int32_t t5w(const char *s) { int32_t n = 0; while (*s++) n++; return n ? n * 6 - 1 : 0; }
+static void t5c(int32_t cx, int32_t y, const char *s, uint16_t c) { t5(cx - t5w(s) / 2, y, s, c); }
+static void box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_rect(x, y, w, 1, c); cv_rect(x, y + h - 1, w, 1, c); cv_rect(x, y, 1, h, c); cv_rect(x + w - 1, y, 1, h, c);
+}
 static uint16_t col_scale(uint16_t c, uint32_t pct)
 {
     uint32_t r = (c >> 11) * pct / 100u, g = ((c >> 5) & 63u) * pct / 100u, b = (c & 31u) * pct / 100u;
     return (uint16_t)(r << 11 | g << 5 | b);
 }
-static uint16_t col_mix(uint16_t c, uint16_t d, uint32_t pct)
+static int32_t isqrt(int32_t v) { int32_t r = 0; while ((r + 1) * (r + 1) <= v) r++; return r; }
+static void disc(int32_t cx, int32_t cy, int32_t r, uint16_t fill, uint16_t edge)
 {
-    uint32_t r = ((c >> 11) * (100u - pct) + (d >> 11) * pct) / 100u;
-    uint32_t g = (((c >> 5) & 63u) * (100u - pct) + ((d >> 5) & 63u) * pct) / 100u;
-    uint32_t b = ((c & 31u) * (100u - pct) + (d & 31u) * pct) / 100u;
-    return (uint16_t)(r << 11 | g << 5 | b);
+    int32_t dy;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t w = isqrt(r * r - dy * dy), wi = isqrt((r - 1) * (r - 1) - dy * dy);
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, edge);
+        if (dy > -r + 0 && dy < r && (r - 1) * (r - 1) >= dy * dy) cv_rect(cx - wi, cy + dy, 2 * wi + 1, 1, fill);
+    }
 }
-static void knob_cell(uint32_t k, const char *name, const char *val, int32_t frac64, uint16_t tint, uint16_t vcol)
+static void screws(void)
 {
-    int32_t x0 = (int32_t)k * 60, w;
-    w = text_w(&FONT_S, name);
-    cv_text(x0 + 30 - w / 2, KNOB_Y, &FONT_S, name, C_GREY);
-    w = text_w(&FONT_S, val);
-    cv_text(x0 + 30 - w / 2, KNOB_Y + 17, &FONT_S, val, vcol);
-    cv_rect(x0 + 5, KNOB_Y + 36, 50, 3, C_DARK);
-    if (frac64 > 0) cv_rect(x0 + 5, KNOB_Y + 36, frac64 * 50 / 64, 3, tint);
+    static const int16_t XY[4][2] = {{4, 4}, {235, 4}, {4, 235}, {235, 235}};
+    uint32_t i;
+    for (i = 0; i < 4u; i++) { disc(XY[i][0], XY[i][1], 3, I_PANEL, I_GREY); cv_line(XY[i][0] - 1, XY[i][1] + 1, XY[i][0] + 1, XY[i][1] - 1, I_GREY); }
 }
+
+/* a knob: its body, the scale, the arc to the value and the pointer (frac 0..32) */
+static const int16_t ANG[33][2] = {
+    {-181, 181}, {-206, 152}, {-226, 121}, {-241, 86}, {-251, 50}, {-256, 13}, {-255, -25}, {-248, -62}, {-237, -98},
+    {-220, -132}, {-198, -162}, {-172, -190}, {-142, -213}, {-109, -231}, {-74, -245}, {-38, -253}, {0, -256},
+    {38, -253}, {74, -245}, {109, -231}, {142, -213}, {172, -190}, {198, -162}, {220, -132}, {237, -98}, {248, -62},
+    {255, -25}, {256, 13}, {251, 50}, {241, 86}, {226, 121}, {206, 152}, {181, 181}};
+static void knob_draw(int32_t cx, int32_t cy, int32_t r, int32_t frac, uint16_t col)
+{
+    int32_t i;
+    disc(cx, cy, r, I_PANEL, I_GREY);
+    for (i = 0; i <= 32; i += 4)
+        cv_line(cx + ANG[i][0] * (r + 3) / 256, cy + ANG[i][1] * (r + 3) / 256, cx + ANG[i][0] * (r + 5) / 256, cy + ANG[i][1] * (r + 5) / 256, I_GREY);
+    for (i = 0; i <= frac; i++) {
+        int32_t x = cx + ANG[i][0] * (r + 1) / 256, y = cy + ANG[i][1] * (r + 1) / 256;
+        cv_rect(x - 1, y - 1, 2, 2, col);
+    }
+    cv_line(cx, cy, cx + ANG[frac][0] * (r - 3) / 256, cy + ANG[frac][1] * (r - 3) / 256, col);
+    cv_line(cx + 1, cy, cx + 1 + ANG[frac][0] * (r - 3) / 256, cy + ANG[frac][1] * (r - 3) / 256, col);
+}
+static void hbar(int32_t x, int32_t y, int32_t w, uint32_t v127, uint16_t c)
+{
+    box(x, y, w, 5, I_DARK);
+    if (v127) cv_rect(x + 1, y + 1, (int32_t)v127 * (w - 2) / 127, 3, c);
+}
+/* a level meter of n segments (white, amber near the top, red at it); horizontal or vertical */
+static void meter(int32_t x, int32_t y, uint32_t n, int32_t peak, int vert)
+{
+    uint32_t k, lit = (uint32_t)(peak > 32767 ? 32767 : peak) * n / 16000u;
+    for (k = 0; k < n; k++) {
+        uint16_t c = k >= lit ? I_DARK : k + 1u >= n ? I_RED : k + 3u >= n ? I_AMBER : I_WHITE;
+        if (vert) cv_rect(x, y - (int32_t)k * 5, 8, 3, c);
+        else cv_rect(x + (int32_t)k * 5, y, 3, 9, c);
+    }
+}
+#define GRID_Y 128                              /* the grid sits in the same place in every view */
+#define GRID_H 8
+#define GRID_P 11
 static int step_locked(uint32_t p, uint32_t t, uint32_t s)
 {
     uint32_t i;
     for (i = 0; i < NKNOB; i++) if (P.pat[p].lock[t][s][i] != NOLOCK) return 1;
     return 0;
 }
+/* the grid: four rows of 16 LEDs (orange; red: accent; white: playing now; amber: the held step); notches: ratchet,
+ * a dot: a condition, a corner: locks; outside the loop: off */
+static void grid(int32_t y0, int32_t h, int32_t pitch)
+{
+    uint32_t t, s, r;
+    for (t = 0; t < NTRK; t++) {
+        int32_t y = y0 + (int32_t)t * pitch;
+        uint32_t len = P.len[t] ? P.len[t] : 16u, sel = t == sel_trk, live = trk_live(t);
+        if (sel) cv_rect(4, y, 3, h, I_ORANGE);
+        if (P.mute >> t & 1u) t5(226, y + (h - 7) / 2, "M", I_RED);
+        else if (P.solo >> t & 1u) t5(226, y + (h - 7) / 2, "S", I_AMBER);
+        for (s = 0; s < NSTEP; s++) {
+            uint32_t st = P.pat[edit_pat].step[t][s], x = P.pat[edit_pat].xstep[t][s];
+            int32_t xx = 12 + (int32_t)s * 13 + (int32_t)(s / 4u);
+            uint16_t c;
+            if (((s - P.start[t]) & 15u) >= len) { cv_rect(xx, y, 11, h, I_OFF); continue; }
+            c = (st & ST_ON) ? ((st & ST_ACC) ? I_RED : I_ORANGE) : sel ? RGB(58, 58, 58) : (s & 3u) ? RGB(34, 34, 34) : RGB(44, 44, 44);
+            if ((st & ST_ON) && !live) c = I_GREY;
+            if (playing && edit_pat == cur_pat && s == ui_pos[t]) c = (st & ST_ON) ? I_WHITE : I_GREY;
+            if (sel && (int32_t)s == held_step) c = I_AMBER;
+            cv_rect(xx, y, 11, h, c);
+            for (r = 0; r < X_RAT(x); r++) cv_rect(xx + 1 + (int32_t)r * 2, y + h - 2, 1, 2, C_BLACK);
+            if (X_COND(x)) cv_rect(xx + 4, y + h / 2 - 1, 3, 2, C_BLACK);
+            if (step_locked(edit_pat, t, s)) cv_rect(xx + 8, y, 3, 3, I_AMBER);
+        }
+    }
+}
+/* the four values of the page (a step held: the step's), as name over value in four cells */
+static void cells(int32_t y)
+{
+    uint32_t k;
+    char b[24];
+    for (k = 0; k < 4u; k++) {
+        pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k);
+        uint16_t vc = held_step >= 0 ? I_AMBER : I_WHITE;
+        if (!v.p) continue;
+        if (held_step >= 0 && voice_knob_page() && step_tmp == NOLOCK) vc = I_GREY;
+        fmt_val(&v, b);
+        t5c(30 + (int32_t)k * 60, y, v.name, I_GREY);
+        t5c(30 + (int32_t)k * 60, y + 10, b, vc);
+    }
+}
+/* the page tabs, the current one lit */
+static void tabs(int32_t y, const char *const *names, uint32_t n, uint32_t cur)
+{
+    int32_t w = 0, x;
+    uint32_t i;
+    for (i = 0; i < n; i++) w += t5w(names[i]) + 8;
+    x = 120 - (w - 8) / 2;
+    for (i = 0; i < n; i++) {
+        int32_t tw = t5w(names[i]);
+        if (i == cur) cv_rect(x - 2, y - 2, tw + 4, 11, I_AMBER);
+        t5(x, y, names[i], i == cur ? C_BLACK : I_GREY);
+        x += tw + 8;
+    }
+}
+static void header(void)
+{
+    char a[32], *d;
+    cv_rect(10, 2, 220, 12, I_HEAD);
+    d = put_s(a, "S");
+    d = put_u(d, set.slot + 1u);
+    *d++ = '/'; d = pat_name(d, playing ? cur_pat : edit_pat);
+    if (next_pat < NPAT) { *d++ = '>'; d = pat_name(d, next_pat); }
+    else if (playing && edit_pat != cur_pat) { *d++ = '/'; d = pat_name(d, edit_pat); }
+    *d = 0;
+    t5(13, 5, a, C_BLACK);
+    d = put_u(a, P.bpm);
+    if (rec_on) { cv_rect(190, 2, 22, 12, I_RED); t5(192, 5, "REC", I_WHITE); }
+    t5(227 - t5w(a), 5, a, C_BLACK);
+    if (fm1_ms < msg_until) {
+        int32_t w = t5w(msg);
+        cv_rect(120 - w / 2 - 4, 2, w + 8, 12, I_AMBER);
+        t5c(120, 5, msg, C_BLACK);
+    } else {
+        static const char *const SEC[4] = {"VOICE", "MASTER", "SEQUENCER", "GLOBAL"};
+        t5c(120, 5, SEC[section], C_BLACK);
+    }
+}
+/* the voice's line: name, algorithm / mode, or the held step */
+static void voice_line(int32_t y, const char *right)
+{
+    const uint8_t *q = P.vp[sel_trk];
+    uint32_t e = engine_of(sel_trk, q);
+    char a[40], *d;
+    int32_t x = t5(12, y, TRK_NAME[sel_trk], I_ORANGE) + 8;
+    if (held_step >= 0) {
+        uint32_t xs = P.pat[edit_pat].xstep[sel_trk][held_step];
+        d = put_s(a, "STEP "); d = put_u(d, (uint32_t)held_step + 1u);
+        if (X_RAT(xs)) { d = put_s(d, " X"); d = put_u(d, X_RAT(xs) + 1u); }
+        if (X_COND(xs)) { d = put_s(d, " "); d = put_s(d, L_COND[X_COND(xs) % NCOND]); }
+        if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " LOCK");
+        t5(x, y, a, I_AMBER);
+    } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, " / "); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); t5(x, y, a, I_WHITE); }
+    if (right) { put_s(put_s(put_s(a, "["), right), "]"); t5(228 - t5w(a), y, a, I_AMBER); }
+    cv_rect(10, y + 11, 220, 1, I_DARK);
+}
+static void loop_line(int32_t y)
+{
+    char a[48], *d;
+    uint32_t t = sel_trk;
+    d = put_s(a, "LEN "); d = put_u(d, P.len[t] ? P.len[t] : 16u);
+    d = put_s(d, "  CLK "); d = put_s(d, L_CLK[P.clk[t] % NCLK]);
+    d = put_s(d, "  "); d = put_s(d, L_DIR[P.dir[t] & 3u]);
+    d = put_s(d, "  SH "); put_u(d, P.shuf[t]);
+    t5(12, y, a, I_GREY);
+}
+static void meters_row(int32_t y)
+{
+    uint32_t t;
+    box(10, y, 220, 17, I_DARK);
+    for (t = 0; t < NTRK; t++) {
+        int32_t x = 14 + (int32_t)t * 45;
+        t5(x, y + 5, TRK_NAME[t], t == sel_trk ? I_ORANGE : I_GREY);
+        meter(x + 15, y + 4, 5, vpeak[t] * 2, 0);
+    }
+    t5(198, y + 5, "OUT", I_GREY);
+    meter(218, y + 4, 2, out_peak, 0);
+}
+
+static void view_panel(void)
+{
+    static const char *const OTHER[2][4] = {{"CUT", "DRV", "SND", "LVL"}, {"TUN", "DEC", "P1", "P2"}};
+    uint32_t k, pg = page[SEC_VOICE] % 4u;
+    char b[24];
+    if (section == SEC_GLO) {
+        char *d = put_s(b, "CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
+        t5(12, 20, page[SEC_GLO] % 2u ? "KITS  SAVE / SEL+SAVE: LOAD" : "GLOBAL", I_WHITE);
+        t5(228 - t5w(b), 20, b, cpu_pct > 70u ? I_RED : I_AMBER);
+        cv_rect(10, 31, 220, 1, I_DARK);
+    } else voice_line(20, VOICE_PG[pg]);
+    for (k = 0; k < 4u; k++) {
+        pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k);
+        int32_t cx = 36 + (int32_t)k * 56, frac;
+        uint16_t c = held_step >= 0 ? I_AMBER : I_WHITE;
+        if (!v.p) continue;
+        if (held_step >= 0 && voice_knob_page() && step_tmp == NOLOCK) c = I_GREY;
+        frac = v.max > v.min ? ((int32_t)*v.p - v.min) * 32 / (v.max - v.min) : 0;
+        knob_draw(cx, 58, 15, frac < 0 ? 0 : frac > 32 ? 32 : frac, c);
+        fmt_val(&v, b);
+        t5c(cx, 81, v.name, I_GREY);
+        t5c(cx, 91, b, c);
+    }
+    if (section == SEC_VOICE) {                 /* the other page's knobs, small */
+        uint32_t o = pg == 0u ? 4u : 0u;
+        t5(12, 105, pg == 0u ? "OUT" : "SND", I_GREY);
+        for (k = 0; k < 4u; k++) {
+            int32_t x = 40 + (int32_t)k * 48;
+            t5(x, 103, OTHER[o ? 0 : 1][k], I_GREY);
+            hbar(x, 112, 40, V[sel_trk].q[o + k], I_WHITE);
+        }
+    } else {
+        t5(12, 105, "CPU", I_GREY);
+        hbar(40, 105, 184, cpu_pct > 100u ? 127u : cpu_pct * 127u / 100u, cpu_pct > 70u ? I_RED : I_WHITE);
+    }
+    cv_rect(10, 121, 220, 1, I_DARK);
+    grid(GRID_Y, GRID_H, GRID_P);
+    loop_line(180);
+    meters_row(196);
+}
+
+static void view_telemetry(void)
+{
+    static const char *const BN[4] = {"DEC", "CUT", "DRV", "SND"};
+    static const uint8_t BI[4] = {VP_DECAY, VP_CUT, VP_DRIVE, VP_SEND};
+    uint32_t t, i, w = scope_w;
+    for (t = 0; t < NTRK; t++) {
+        int32_t x = 12 + (int32_t)t * 55, s = t == sel_trk;
+        uint32_t e = engine_of(t, P.vp[t]);
+        box(x, 18, 51, 104, s ? I_ORANGE : I_DARK);
+        cv_rect(x, 18, 51, 11, s ? I_ORANGE : I_DARK);
+        t5(x + 3, 20, TRK_NAME[t], s ? C_BLACK : I_WHITE);
+        { char a[8]; uint32_t n; const char *src = ALGO_NAME[e]; for (n = 0; n < 4u && src[n]; n++) a[n] = src[n]; a[n] = 0; t5(x + 22, 20, a, s ? C_BLACK : I_GREY); }
+        cv_rect(x + 3, 32, 45, 27, I_PANEL);
+        cv_rect(x + 3, 45, 45, 1, I_DARK);
+        for (i = 0; i < SCOPE_N - 3u; i++) {  /* the oldest on the left */
+            int32_t v = scope[t][(w + 4u + i) % SCOPE_N], hgt = v * 13 / 32767;
+            if (hgt > 13) hgt = 13;
+            if (hgt < -13) hgt = -13;
+            if (hgt > 0) cv_rect(x + 3 + (int32_t)i, 45 - hgt, 1, hgt, I_WHITE);
+            else if (hgt < 0) cv_rect(x + 3 + (int32_t)i, 46, 1, -hgt, I_WHITE);
+        }
+        meter(x + 4, 113, 10, vpeak[t] * 2, 1);
+        for (i = 0; i < 4u; i++) {
+            t5(x + 17, 64 + (int32_t)i * 14, BN[i], I_GREY);
+            hbar(x + 17, 72 + (int32_t)i * 14, 31, P.vp[t][BI[i]], s ? I_ORANGE : I_WHITE);
+        }
+    }
+    grid(GRID_Y, GRID_H, GRID_P);
+    cv_rect(10, 173, 220, 1, I_DARK);
+    cells(177);
+    tabs(199, SEQ_PG, 3, page[SEC_SEQ] % 3u);
+    {
+        char a[40], *d = put_s(a, "STEP ");
+        d = put_u(d, ui_pos[sel_trk] + 1u); d = put_s(d, "/16  BAR "); d = put_u(d, gstep / 16u + 1u);
+        d = put_s(d, "  CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
+        cv_rect(10, 211, 220, 1, I_DARK);
+        t5(12, 216, a, I_GREY);
+        meter(186, 215, 8, out_peak, 0);
+    }
+}
+
+static void sbox(int32_t x, int32_t y, int32_t w, const char *name, const char *val, int lit)
+{
+    cv_rect(x, y, w, 22, lit ? RGB(60, 40, 6) : I_PANEL);
+    box(x, y, w, 22, lit ? I_AMBER : I_WHITE);
+    t5(x + 3, y + 3, name, lit ? I_AMBER : I_WHITE);
+    if (val) t5(x + 3, y + 12, val, I_AMBER);
+}
+static void view_signal(void)
+{
+    uint32_t t, pg = page[SEC_FX] % 5u;
+    char a[24], *d;
+    for (t = 0; t < NTRK; t++) {
+        int32_t y = 20 + (int32_t)t * 25, live = trk_live(t), pk = vpeak[t];
+        uint32_t e = engine_of(t, P.vp[t]);
+        uint16_t c = live ? I_WHITE : I_GREY;
+        cv_rect(12, y, 44, 20, pk > 3000 ? col_scale(I_ORANGE, pk > 20000 ? 60u : pk > 8000 ? 40u : 22u) : I_PANEL);
+        box(12, y, 44, 20, t == sel_trk ? I_ORANGE : c);
+        t5(15, y + 3, TRK_NAME[t], t == sel_trk ? I_ORANGE : c);
+        { char n[8]; uint32_t i; const char *src = ALGO_NAME[e]; for (i = 0; i < 6u && src[i]; i++) n[i] = src[i]; n[i] = 0; t5(15, y + 11, n, I_GREY); }
+        cv_rect(56, y + 10, 8, 1, c);
+        box(64, y + 4, 17, 13, I_GREY);
+        t5(66, y + 7, L_VCF[P.vp[t][VP_VCF] % 3u], I_GREY);
+        cv_rect(81, y + 10, 15, 1, c);
+        if (P.vp[t][VP_SEND]) cv_rect(89, y + 10, 1, 1, I_AMBER);
+    }
+    cv_rect(96, 30, 1, 76, I_WHITE);                    /* the bus */
+    cv_rect(89, 30, 1, 93, I_DARK);                     /* the send */
+    cv_rect(89, 122, 21, 1, I_DARK);
+    t5(60, 116, "SEND", I_GREY);
+    cv_rect(96, 41, 14, 1, I_WHITE);
+    d = put_u(a, P.fx[FX_MDRIVE]);
+    sbox(110, 30, 50, "DRIVE", a, pg == 3u);
+    cv_rect(135, 52, 1, 14, I_WHITE);
+    d = put_s(a, "GR "); d = put_u(d, (uint32_t)(32767 - D.cgain) * 100u / 32767u); put_s(d, "%");
+    sbox(110, 66, 50, "COMP", a, pg == 2u);
+    cv_rect(160, 77, 12, 1, I_WHITE);
+    put_u(a, P.fx[FX_VOL]);
+    sbox(172, 66, 46, "OUT", a, pg == 3u);
+    meter(223, 87, 4, out_peak, 1);
+    { pval_t v = pv(&P.fx[FX_DTIME], "", 0, 127, F_DTIME, 0); fmt_val(&v, a); }
+    sbox(110, 100, 50, "DELAY", a, pg <= 1u);
+    cv_rect(96, 106, 1, 5, I_GREY);
+    cv_rect(96, 111, 14, 1, I_GREY);                    /* the return */
+    d = put_s(a, "FB "); put_u(d, P.fx[FX_DFB] * 100u / 127u);
+    t5(172, 91, a, I_GREY);
+    sbox(172, 100, 46, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
+    grid(GRID_Y, GRID_H, GRID_P);
+    cv_rect(10, 173, 220, 1, I_DARK);
+    cells(177);
+    tabs(199, FX_PG, 5, pg);
+    meters_row(211);
+}
 
 static void draw_screen(void)
 {
-    uint32_t strip, t, s, k;
-    char a[40], b[24];
-    uint16_t tint = TRK_COL[sel_trk];
+    uint32_t strip;
     for (strip = 0; strip < 3u; strip++) {
         uint32_t y0 = strip * 80u;
         cv_begin(240, 80, C_BLACK);
         cv_oy = -(int32_t)y0;
-        /* ---- the top: slot and pattern, where we are (or a message), the tempo */
-        {
-            char *d = put_s(a, "S");
-            d = put_u(d, set.slot + 1u);
-            *d++ = ' '; d = pat_name(d, playing ? cur_pat : edit_pat);
-            if (next_pat < NPAT) { *d++ = '>'; d = pat_name(d, next_pat); }
-            else if (playing && edit_pat != cur_pat) { *d++ = '/'; d = pat_name(d, edit_pat); }
-            *d = 0;
-            cv_text(3, 0, &FONT_S, a, C_GREY);
-            put_u(a, P.bpm);
-            cv_text(237 - text_w(&FONT_S, a), 0, &FONT_S, a, rec_on ? C_REC : C_GREY);
-            if (fm1_ms < msg_until) { cv_text(120 - text_w(&FONT_S, msg) / 2, 0, &FONT_S, msg, C_BOLT); }
-            else {
-                d = a;
-                if (rec_on) d = put_s(d, "REC ");
-                if (section == SEC_VOICE) { d = put_s(d, TRK_NAME[sel_trk]); d = put_s(d, " "); d = put_s(d, VOICE_PG[page[0] % 4u]); }
-                else if (section == SEC_FX) d = put_s(d, FX_PG[page[1] % 5u]);
-                else if (section == SEC_SEQ) { d = put_s(d, SEQ_PG[page[2] % 3u]); if (page[2] % 3u < 2u) { d = put_s(d, " "); d = put_s(d, TRK_NAME[sel_trk]); } }
-                else if (page[SEC_GLO] % 2u) d = put_s(d, "KIT  SAVE / SEL+SAVE");
-                else { d = put_s(d, "GLOBAL CPU "); d = put_u(d, cpu_pct); put_s(d, "%"); }
-                cv_text(120 - text_w(&FONT_S, a) / 2, 0, &FONT_S, a, rec_on ? C_REC : section == SEC_VOICE ? tint : C_WHITE);
-            }
-        }
-        /* ---- the voice (its algorithm and mode) or the held step */
-        {
-            const uint8_t *q = P.vp[sel_trk];
-            uint32_t e = engine_of(sel_trk, q);
-            char *d = put_s(a, TRK_NAME[sel_trk]);
-            d = put_s(d, "  ");
-            if (held_step >= 0) {
-                uint32_t x = P.pat[edit_pat].xstep[sel_trk][held_step];
-                d = put_s(d, "STEP "); d = put_u(d, (uint32_t)held_step + 1u);
-                if (X_RAT(x)) { d = put_s(d, "  x"); d = put_u(d, X_RAT(x) + 1u); }
-                if (X_COND(x)) { d = put_s(d, "  "); d = put_s(d, L_COND[X_COND(x) % NCOND]); }
-                if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, "  LOCK");
-            } else { d = put_s(d, ALGO_NAME[e]); d = put_s(d, " / "); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); }
-            cv_text(120 - text_w(&FONT_S, a) / 2, 24, &FONT_S, a, held_step >= 0 ? C_BOLT : tint);
-            cv_rect(20, 44, 200, 1, col_scale(tint, 40));
-        }
-        /* ---- the grid: four tracks of 16; a white top: accent, notches: ratchet, a dot: a condition, a corner: locks */
-        for (t = 0; t < NTRK; t++) {
-            int32_t y = GRID_Y + (int32_t)(t * ROW_H);
-            uint32_t len = P.len[t] ? P.len[t] : 16u, sel = t == sel_trk, live = trk_live(t);
-            uint16_t base = live ? TRK_COL[t] : RGB(110, 110, 110);
-            if (y + ROW_H < (int32_t)y0 || y > (int32_t)y0 + 80) continue;
-#define OUT_LOOP(s) (((s) - P.start[t]) & 15u) >= len
-            if (sel) cv_rect(0, y, 4, ROW_H - 6, base);
-            for (s = 0; s < NSTEP; s++) {
-                uint32_t st = P.pat[edit_pat].step[t][s], x = P.pat[edit_pat].xstep[t][s], r;
-                int32_t xx = 8 + (int32_t)s * 14;
-                uint16_t c;
-                if (OUT_LOOP(s)) c = RGB(14, 14, 16);
-                else if (st & ST_ON) c = col_scale(base, sel ? 100u : 70u);
-                else c = col_scale(base, (s & 3u) == 0u ? (sel ? 30u : 20u) : (sel ? 18u : 11u));
-                if (playing && edit_pat == cur_pat && s == ui_pos[t]) c = col_mix(c, C_WHITE, 60);
-                if (sel && (int32_t)s == held_step) c = col_mix(c, C_BOLT, 50);
-                cv_rect(xx, y, 12, ROW_H - 6, c);
-                if (OUT_LOOP(s)) continue;
-                if ((st & ST_ON) && (st & ST_ACC)) cv_rect(xx, y, 12, 4, C_WHITE);
-                for (r = 0; r < X_RAT(x); r++) cv_rect(xx + 1 + (int32_t)r * 3, y + ROW_H - 10, 2, 3, C_BLACK);
-                if (X_COND(x)) cv_rect(xx + 4, y + 11, 4, 4, C_BLACK);
-                if (step_locked(edit_pat, t, s)) cv_rect(xx + 8, y + 5, 4, 4, C_BOLT);
-            }
-        }
-        /* ---- the knobs (a step held: the step's; a locked value in yellow) */
-        for (k = 0; k < 4u; k++) {
-            pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k);
-            uint16_t vc = C_WHITE;
-            if (!v.p) continue;
-            if (held_step >= 0 && voice_knob_page()) vc = step_tmp == NOLOCK ? C_GREY : C_BOLT;
-            fmt_val(&v, b);
-            knob_cell(k, v.name, b, v.max > v.min ? ((int32_t)*v.p - v.min) * 64 / (v.max - v.min) : 0, section == SEC_VOICE ? tint : C_BOLT, vc);
-        }
+        screws();
+        header();
+        if (section == SEC_SEQ) view_telemetry();
+        else if (section == SEC_FX) view_signal();
+        else view_panel();
         cv_oy = 0;
         cv_blit(0, y0);
     }
@@ -428,7 +676,12 @@ static uint32_t screen_sig(void)
     uint32_t h = section * 31u + page[section] * 7u + sel_trk * 131u + edit_pat * 17u + cur_pat * 19u + next_pat * 23u +
                  playing * 29u + set.slot * 37u + P.bpm * 41u + P.mute * 43u + P.solo * 47u + rec_on * 53u +
                  (uint32_t)(held_step + 1) * 59u + (fm1_ms < msg_until ? msg_until : 0u) * 977u +
-                 (section == SEC_GLO ? cpu_pct * 7919u : 0u);
+                 cpu_pct * 7919u;
+    {   /* the meters and scopes: about 20 frames a second while anything sounds */
+        uint32_t t, loud = out_peak > 200;
+        for (t = 0; t < NTRK; t++) loud |= vpeak[t] > 200;
+        if (loud || playing) h += (fm1_ms / 50u) * 104729u + D.cgain;
+    }
     uint32_t i, k;
     for (i = 0; i < NTRK * NSTEP; i++) {
         uint32_t t = i / NSTEP, s = i % NSTEP;

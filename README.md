@@ -73,6 +73,20 @@ the next built-in kit into the four voices (the pattern stays); **SEL + GLO** sw
 KIT page, K1 picks a kit: SAVE keeps the four voices, their LFO depths and the master section as the user kit picked,
 SEL + SAVE loads the kit picked. Each empty project slot starts with its own kit.
 
+## The screen
+
+One industrial style in three views, with the 4 × 16 LED grid in the same place in each:
+
+- **Panel** (the voice pages and GLO): four drawn knobs for the page, the voice's other four knobs as bars, the track's
+  loop, and a level meter per voice and for the output.
+- **Telemetry** (SEQ): a channel per voice with a live scope, a meter and its decay, cutoff, drive and send; the page's
+  four values and tabs; the step, the bar and the CPU load.
+- **Signal path** (FX): the voices, their filters, the send, the delay, the drive, the compressor (with its gain
+  reduction), the output and the LFO, the box of the page being edited lit in amber; the voices light up as they play.
+
+Orange LEDs are steps, red ones accents, white the step playing, amber the held step; a notch is a ratchet, a dot a
+condition, an amber corner a lock.
+
 ## The panel
 
 | | |

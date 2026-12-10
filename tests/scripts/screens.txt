@@ -1,0 +1,25 @@
+# Son of Perk: the three views, playing (PANEL on the voice pages and GLO, TELEMETRY on SEQ, SIGNAL on FX)
+100 btn 12
+1500 keys 0x8
+1580 keys 0
+2000 shot
+2400 btn 6
+2900 shot
+3300 keys 0x10
+3500 enc 2 20
+3800 shot
+3900 keys 0
+4300 btn 11
+4900 shot
+5300 btn 3
+5300 btn 11
+5800 shot
+6300 btn 2
+6900 shot
+7300 btn 2
+7300 btn 2
+7900 shot
+8300 btn 7
+8900 shot
+9300 btn 12
+9600 end
