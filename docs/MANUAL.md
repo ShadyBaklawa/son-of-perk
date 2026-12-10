@@ -355,8 +355,9 @@ with its PAN.
 
 ## 12. Install and credits
 
-Son of Perk will install with one click from its installer page and from the FM-1 Firmware Hub, once it is
-released. Its identity is FM-1_847.
+Son of Perk installs from the installer page attached to each release
+(github.com/ShadyBaklawa/son-of-perk/releases): open it in Chrome or Edge, connect the FM-1 by USB and press Install.
+The FM-1 Firmware Hub listing is on its way. Its identity is FM-1_847.
 
 It is built on Dinghy (zvenson), which is built on Felucca (Leo Kuroshita) and SLOOP (isod89). The source is at
 github.com/ShadyBaklawa/son-of-perk under GPL-3.0.
