@@ -44,6 +44,9 @@ enum { ENC_SELECT = 0, ENC_ALGORITHM = 1, ENC_KNOB1 = 2, ENC_KNOB2 = 3, ENC_KNOB
 #define KEY_LED(k) (14u + (k))
 #endif
 
+/* the output's headroom: Q15 into the codec's 24 bits at -6 dBFS (Felucca's), or (out_boost) at full scale: 6 dB
+ * louder, as loud as the codec goes. The app sets it (Son of Perk: GLO > SYSTEM > OUTPUT) */
+static volatile unsigned char out_boost;
 #ifdef DINGHY_HOST
 #include "../../tests/host.c"                  /* on a computer: a fake FM-1 (tests/host.c) */
 #else
@@ -382,8 +385,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         }
         for (b = 0; b < HALF_FRAMES; b += 32u)
             UAC_ONLY(uac_tap(o + 2u * b, 32u));   /* the computer records what the speaker plays */
-        for (i = 0; i < HALF_WORDS; i++)
-            o[i] <<= 7;
+        {
+            uint32_t sh = out_boost ? 8u : 7u;  /* (+-32767 << 8: just under the 24-bit full scale) */
+            for (i = 0; i < HALF_WORDS; i++)
+                o[i] <<= sh;
+        }
         fm1_audio_ack_half();
     }
     in_audio = 0;

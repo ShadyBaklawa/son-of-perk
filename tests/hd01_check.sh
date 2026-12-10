@@ -42,5 +42,12 @@ check "CLOCK ALWAYS: the clock while stopped (2 s at 128: ~102, got $n)" '[ "$n"
 printf '200 btn 7\n300 enc 0 -1\n350 enc 0 -1\n400 enc 2 1\n450 enc 0 1\n500 enc 0 1\n600 enc 4 1\n700 btn 12\n2700 btn 12\n3000 end\n' > $H/hd_multi.txt
 sh tests/run_host.sh $H/hd_multi.txt > $H/hd_multi.log
 check "MULTI: V1's notes on channel 1, V2's on channel 2" 'grep -q "MIDI out 90 36 " $H/hd_multi.log && grep -q "MIDI out 91 37 " $H/hd_multi.log'
+# settings saved by 0.8 (16 bytes: the OPTIONS and MIDI pages) load as they were, OUTPUT off; turning OUTPUT to +6 dB
+# saves 20 bytes with the rest kept
+python3 -c "import struct,sys; sys.stdout.buffer.write(bytes([0,0,0,1])+struct.pack('<I',0x5053)+bytes([1,1,1,1, 1,0,1,1]))" > $H/hd_set08.bin
+printf '200 btn 7\n300 enc 0 -1\n400 enc 3 1\n4000 end\n' > $H/hd_set.txt
+rm -f $H/hd_set_out.bin
+HOST_SET_IN=$H/hd_set08.bin HOST_SET_OUT=$H/hd_set_out.bin sh tests/run_host.sh $H/hd_set.txt > $H/hd_set.log
+check "settings from 0.8: kept, OUTPUT +6 dB added (20 bytes)" 'python3 -c "import sys; a=open(sys.argv[1],\"rb\").read(); b=open(sys.argv[2],\"rb\").read(); sys.exit(0 if len(b)==20 and b[:16]==a and b[16]==1 else 1)" $H/hd_set08.bin $H/hd_set_out.bin'
 [ "$fail" = 0 ] && echo "HD01 EXTRAS PASSED" || echo "HD01 EXTRAS FAILED"
 exit "$fail"

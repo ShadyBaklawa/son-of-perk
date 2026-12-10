@@ -284,7 +284,8 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         if (o->mode == 0u) {                    /* ANALOG: sine > triangle > saw > square */
             int32_t seg = p2 * 3 / 128, fr = (p2 * 3 - seg * 127) * 258, a, b;   /* fr Q15 */
             int32_t sh[4];
-            sh[0] = sin15(ph); sh[1] = tri15(ph); sh[2] = (int32_t)(ph >> 16) - 32768; sh[3] = ph < 0x80000000u ? 26000 : -26000;
+            sh[0] = sin15(ph); sh[1] = tri15(ph);   /* (the saw and the square band-limited: PolyBLEP) */
+            sh[2] = seg >= 1 ? saw_bl(ph, inc) : 0; sh[3] = seg >= 2 ? sqr_bl(ph, inc, 26000) : 0;
             a = sh[seg]; b = sh[seg < 3 ? seg + 1 : 3];
             x = a + MUL15(b - a, clampi(fr, 0, 32767));
         } else if (o->mode == 1u) {             /* PHASE: the sine's first half squeezed into less of the cycle */
@@ -373,8 +374,9 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         inc = inc_n16(o->base16 + 12 * 16);
         for (i = 0; i < 6u; i++) {
             uint32_t r = 256u + (((uint32_t)METAL_R[i] - 256u) * sp >> 8);
-            o->mph[i] += (uint32_t)(((uint64_t)inc * r) >> 8);
-            s += o->mph[i] < 0x80000000u ? 5000 : -5000;
+            uint32_t dt = (uint32_t)(((uint64_t)inc * r) >> 8);
+            o->mph[i] += dt;
+            s += sqr_bl(o->mph[i], dt, 5000);   /* (band-limited: PolyBLEP) */
         }
         if (o->mode == 2u) { o->ph += inc >> 1; s = s * 3 / 4 + sin15(o->ph) / 3; }   /* RIDE: a bell under it */
         n = noise15();
@@ -395,10 +397,10 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         }
         if (o->mode == 1u) { n = 1u + o->t / 700u; if (n > 4u) n = 4u; }   /* STRUM: a note every 16 ms */
         for (i = 0; i < n; i++) {
-            uint32_t ph = (o->mph[i] += o->cinc[i] + (o->mode == 2u ? i * 40000u : 0u));   /* (WIDE: a little apart) */
-            int32_t a, b;
-            int32_t sh0 = seg == 0 ? sin15(ph) : seg == 1 ? tri15(ph) : (int32_t)(ph >> 16) - 32768;
-            int32_t sh1 = seg == 0 ? tri15(ph) : seg == 1 ? (int32_t)(ph >> 16) - 32768 : (ph < 0x80000000u ? 26000 : -26000);
+            uint32_t dt = o->cinc[i] + (o->mode == 2u ? i * 40000u : 0u), ph = (o->mph[i] += dt);   /* (WIDE: a little apart) */
+            int32_t a, b;                       /* (the saw and the square band-limited: PolyBLEP) */
+            int32_t sh0 = seg == 0 ? sin15(ph) : seg == 1 ? tri15(ph) : saw_bl(ph, dt);
+            int32_t sh1 = seg == 0 ? tri15(ph) : seg == 1 ? saw_bl(ph, dt) : sqr_bl(ph, dt, 26000);
             a = sh0; b = sh1;
             s += a + MUL15(b - a, fr);
         }
@@ -450,14 +452,19 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
 }
 
 /* render every voice into mix[] and the delay's send[] (mono, Q15 each, summed) */
-static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
+/* the voices into the mix: mixr 0, mono (the tests); else each voice panned (PAN 0: as it was, full on both sides) */
+static void voices_render2(int32_t *mix, int32_t *mixr, int32_t *send, uint32_t n)
 {
     uint32_t v, i;
     for (v = 0; v < NTRK; v++) {
         voice_t *o = &V[v];
-        int32_t g;
+        int32_t g, pan = mixr ? (int8_t)P.vp[v][VP_PAN] : 0, gl = 32767, gr = 32767;
         int32_t pk = 0;
         voice_params(v);
+        if (pan > 63) pan = 63;
+        if (pan < -63) pan = -63;
+        if (pan > 0) gl = (63 - pan) * 520;    /* (a balance: the far side down, the near side stays) */
+        else if (pan < 0) gr = (63 + pan) * 520;
         if (!o->on && !o->dc) { vpeak[v] -= vpeak[v] >> 4; continue; }
         g = MUL15(o->vel ? o->vel : 32767, o->lv);
         for (i = 0; i < n; i++) {
@@ -492,7 +499,8 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
             if (o->dc > -4 && o->dc < 4) o->dc = 0;
             o->last = y;
             if ((y < 0 ? -y : y) > (pk < 0 ? -pk : pk)) pk = y;
-            mix[i] += y;
+            if (!pan) { mix[i] += y; if (mixr) mixr[i] += y; }
+            else { mix[i] += pan > 0 ? MUL15(y, gl) : y; mixr[i] += pan < 0 ? MUL15(y, gr) : y; }   /* (the near side exact) */
             send[i] += MUL15(y, o->snd);
         }
         {
@@ -513,3 +521,4 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
         scope_w = (uint8_t)w;
     }
 }
+static void voices_render(int32_t *mix, int32_t *send, uint32_t n) { voices_render2(mix, 0, send, n); }

@@ -27,7 +27,7 @@ enum { C_ALWAYS, C_1_2, C_1_3, C_1_4, C_1_8, C_2_3, C_3_4, C_4_5, C_7_8, C_P10, 
 enum {
     VP_TUNE, VP_DECAY, VP_P1, VP_P2,
     VP_CUT, VP_DRIVE, VP_SEND, VP_LEVEL,
-    VP_ALGO, VP_MODE, VP_VCF, VP_PAD11,
+    VP_ALGO, VP_MODE, VP_VCF, VP_PAN,           /* PAN: signed, -63 (left) .. 0 (the middle, as before 0.9) .. +63 */
     VP_PAD12, VP_PAD13, VP_PAD14, VP_PAD15,
 };
 enum { VCF_LP, VCF_BP, VCF_HP };

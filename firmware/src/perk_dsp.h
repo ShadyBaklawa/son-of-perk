@@ -25,6 +25,22 @@ static inline int32_t tri15(uint32_t ph)        /* triangle, Q15 */
     x = x < 0 ? -x : x;                         /* 0..32768 */
     return clip15((x << 1) - 32768);
 }
+/* PolyBLEP (0.9): the correction of a step at phase 0 (from +1 down to -1, a saw's) for a phase step dt, Q15 -32768
+ * .. 32768; 0 away from the step. Subtracted from a saw, added (and at half a cycle subtracted) to a square, it takes
+ * most of the aliasing out of their jumps. 32-bit only (no 64-bit division on the FM-1). */
+static inline int32_t blep15(uint32_t t, uint32_t dt)
+{
+    uint32_t d = dt >> 16;
+    if (d == 0u || dt >= 0x80000000u) return 0;
+    if (t < dt) { int32_t x = (int32_t)(((t >> 16) << 15) / d); return 2 * x - ((x * x) >> 15) - 32768; }
+    if (t > 0u - dt) { int32_t x = (int32_t)((((0u - t) >> 16) << 15) / d); return ((x * x) >> 15) - 2 * x + 32768; }
+    return 0;
+}
+static inline int32_t saw_bl(uint32_t ph, uint32_t dt) { return (int32_t)(ph >> 16) - 32768 - blep15(ph, dt); }
+static inline int32_t sqr_bl(uint32_t ph, uint32_t dt, int32_t a)   /* +a the first half, -a the second */
+{
+    return (ph < 0x80000000u ? a : -a) + MUL15(a, blep15(ph, dt) - blep15(ph + 0x80000000u, dt));
+}
 
 /* white noise: xorshift32 */
 static uint32_t k_rng = 0x2545F491u;

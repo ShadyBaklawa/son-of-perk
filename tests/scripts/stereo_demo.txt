@@ -1,0 +1,42 @@
+# Son of Perk 0.9: stereo. A1 plays in the middle (as before); then V2 hard left, V4 (hats) hard right, V3 left as a
+# CHORD; the delay to PING at 1/8D with V3 fed; pattern B; the bass stays in the middle
+100 btn 12
+4000 keys 0x8
+4100 keys 0
+4200 btn 8
+4300 btn 6
+4400 btn 6
+4500 btn 6
+4600 enc 4 -21
+4800 shot
+7800 keys 0x100
+7900 keys 0
+8000 btn 8
+8100 btn 6
+8200 btn 6
+8300 btn 6
+8400 enc 4 21
+8600 shot
+11600 keys 0x20
+11700 keys 0
+11800 btn 8
+11900 enc 1 9
+12000 btn 6
+12100 enc 4 20
+12200 btn 6
+12300 btn 6
+12400 enc 4 -14
+12600 shot
+15400 btn 2
+15500 enc 4 1
+15600 enc 3 8
+15700 shot
+15800 enc 0 1
+15900 enc 5 8
+16000 enc 4 10
+16200 shot
+26000 keys 0x8000
+26100 keys 0
+34000 enc 5 -8
+36000 enc 5 9
+44000 end

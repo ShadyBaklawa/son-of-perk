@@ -7,8 +7,8 @@ Son of Perk is free GPL-3.0 firmware for the **M-VAVE FM-1**. It turns the FM-1 
 and an additive bass synth, with a 5-track step sequencer. Every sound is synthesised in real time; there are no
 samples.
 
-> Version 0.8 (test builds). An earlier test build installed and ran on an FM-1; the newer features, the bass and the
-> HD-01 extras among them, are not tested on one yet.
+> Version 0.9 (test builds). An earlier test build installed and ran on an FM-1; the newer features, the bass, the
+> HD-01 extras and stereo among them, are not tested on one yet.
 
 ---
 
@@ -63,11 +63,14 @@ Each of the four voices has **the same eight knobs** on two pages:
 | SOUND | TUNE | DECAY | P1 | P2 |
 | OUT | CUTOFF | DRIVE | SEND | LEVEL |
 | SWITCH | ALGO (V3, V4: 1–4) | MODE | VCF (LP / BP / HP) | |
-| LFO | LFO> (the knob the LFO moves) | DEPTH (+/−) | | |
+| LFO | LFO> (the knob the LFO moves) | DEPTH (+/−) | PAN (L63 … MID … R63) | |
 
 - **DECAY all the way up makes the voice a drone.** It stays open, and each step only restarts its envelopes.
 - **SEND** feeds the voice into the delay.
 - **DRIVE** saturates the voice before its level.
+- **PAN** places the voice (and the bass) left or right. MID, where every voice starts, sounds as before 0.9: full on
+  both sides. Turning it takes the far side down; the near side stays.
+- The saw and square waves (WAVE, CHORD, METAL) are band-limited (PolyBLEP), so high notes don't add off-pitch tones.
 - **P1 and P2** change with the algorithm (see the table).
 
 | Voice | Algorithm 1 | Algorithm 2 | Algorithm 3 |
@@ -125,7 +128,7 @@ such as the Reaktor ensemble Lazerbass.
 
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
-| DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s) | TONE (DARK / BRIGHT / VINTAGE) |
+| DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s, PING) | TONE (DARK / BRIGHT / VINTAGE) |
 | DELAY MOD | RATE | DEPTH | LEVEL (the delay's return) | SYNC (OFF, 1/32 … 1/1D) |
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
 | MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | | |
@@ -137,13 +140,16 @@ such as the Reaktor ensemble Lazerbass.
   1/2, 1/1T, 1/2D, 1/1, 1/1D (T triplet, D dotted). The screen shows the time in ms. The longest the delay holds is
   about 1 s, so long values at slow tempos stop there. OFF: TIME sets it.
 - **VINTAGE** is a darker, wobbly, slightly hissy tone, like a worn bucket-brigade chip.
+- **PING** is LONG with its echoes going left and right in turn: the first on the left, the next on the right, one
+  feedback quieter, and so on. The echoes are at most about 0.5 s apart.
 - **The LFO** is shared by all four voices. Its shapes are sine, ramp, triangle, pulse, double-decay saw, saw and
   random. RATE runs 0.1–20 Hz free, or 1/8 bar to 8 bars when synced. Each voice picks its own target knob and depth
   on its own LFO page, and all eight knobs can have their own depth.
 - **SEL + FX** turns off the delay, the compressor, the drive and BIT at once. Press it again to bring them back.
 
-The signal flows from the voices (each with its filter and drive) into the delay send; the bus with the delay's
-return goes through BIT, the master drive and the compressor to the output.
+The signal flows from the voices (each with its filter, drive and pan) into the delay send; the stereo bus with the
+delay's return goes through BIT, the master drive and the compressor to the output. Both sides get the same
+treatment; the compressor and the limiter follow the louder side.
 
 ### BIT (FX, pages 6–11)
 
@@ -262,14 +268,17 @@ Press **REC** to start recording. If the sequencer is stopped, it starts too.
 | KITS | KIT (the 16 factory presets, then the 8 user kits) | | | |
 | OPTIONS | ODDS (NORMAL / INVERSE) | MUTE (TRIGS / SOUND) | VELO (OFF / REC) | CLOCK (PLAYING / ALWAYS) |
 | MIDI | MODE (SINGLE / MULTI) | CC IN (ON / OFF) | THRU (OFF / ON) | CC OUT (OFF / ON) |
-| SYSTEM | RESET (NO / YES) | | | |
+| SYSTEM | RESET (NO / YES) | OUTPUT (NORMAL / +6 dB) | | |
 
 - **MUTE**: TRIGS (as before) stops a muted track's new hits, and what is already sounding rings on. SOUND also
   silences the voice at once, drones and tails too, with a short fade.
 - **Factory reset**: on SYSTEM, stop, set RESET to YES and press **SAVE**. All 8 project slots, the 8 user kits and
   the settings go back to the factory state, and the demo project loads. It can't be undone. The screen says
   FACTORY RESET when it's done. Another firmware's data is not touched.
-- The settings on GLOBAL, OPTIONS and MIDI are kept by themselves a few seconds after you change them (when stopped).
+- **OUTPUT +6 dB** drives the FM-1's output chip to its full range instead of half, 6 dB louder. Try it with your
+  headphones or amp: if it sounds harsh or distorted, go back to NORMAL. USB audio is not affected.
+- The settings on GLOBAL, OPTIONS, MIDI and SYSTEM (OUTPUT) are kept by themselves a few seconds after you change
+  them (when stopped).
 
 ---
 
@@ -340,7 +349,8 @@ How to read the grid:
 ## 11. What the FM-1 can't do
 
 The FM-1 has a stereo output and no analog jacks. So there are no separate voice outputs, no send / return jacks,
-no analog trigger or clock jacks, and no SD card. The four voices and the bass are mixed in mono to both channels.
+no analog trigger or clock jacks, and no SD card. The four voices and the bass are mixed to the stereo output, each
+with its PAN.
 
 ---
 
