@@ -24,3 +24,31 @@ jobs:
         if [ "$GITHUB_REF_TYPE" = tag ]; then ./build.sh --release "${GITHUB_REF_NAME#v}"; fi
       packages: build/son-of-perk*
       test: sh tests/run_host_tests.sh && sh tests/run_tests.sh
+
+  # The test installer as a web page (GitHub Pages, Source: GitHub Actions): every push to main replaces it.
+  # It says TEST BUILD on top. Until Pages is turned on in the repository's settings this job fails without failing
+  # the run.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dl
+      - run: |
+          mkdir site
+          cp "$(find dl -name son-of-perk-test-installer.html | head -1)" site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
