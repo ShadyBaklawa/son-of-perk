@@ -6,7 +6,7 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.8 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass and the HD-01 extras among them, are not tested on one yet.** Everything below runs on the computer
+> **Status: 0.9 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass, the HD-01 extras and stereo among them, are not tested on one yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
@@ -20,7 +20,7 @@ Four voices sit side by side, and **every voice has the same eight knobs**:
 | SOUND (HOME) | TUNE | DECAY | P1 | P2 |
 | OUT (EDIT) | CUTOFF | DRIVE | SEND | LEVEL |
 | SWITCH (EDIT again) | ALGO | MODE | VCF (LP / BP / HP) | |
-| LFO (EDIT again) | LFO> (which knob the LFO moves) | DEPTH | | |
+| LFO (EDIT again) | LFO> (which knob the LFO moves) | DEPTH | PAN (MID: as before) | |
 
 The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 modes; V3 and V4 have a fourth algorithm,
 so twelve) and plays each one when stopped.
@@ -37,8 +37,11 @@ The fourth algorithms: **V3 CHORD**, a chord of three or four oscillators (STAB 
 5TH, MAJ, MIN, SUS4, MAJ7, MIN7, SUS2, DIM), and **V4 DIGI**, digital noise from a shift register at the voice's pitch
 (LONG / SHORT / BYTES; P1 TIMBRE, P2 ATTACK).
 
+The output is stereo: each voice and the bass have a **PAN** (MID, where they start, sounds as before 0.9). The saw and
+square waves (WAVE, CHORD, METAL) are band-limited with PolyBLEP, so high notes stay clean.
+
 **The master section (FX):**
-- **DELAY:** a bucket-brigade-style echo, fed by each voice's SEND. TIME, FDBK (it can run away, softly), RANGE (SHORT 1–60 ms for chorus and flange, LONG 40 ms–1 s), TONE (dark / bright / vintage: darker, wobbly, a little hiss). The time glides when you turn it.
+- **DELAY:** a bucket-brigade-style echo, fed by each voice's SEND. TIME, FDBK (it can run away, softly), RANGE (SHORT 1–60 ms for chorus and flange, LONG 40 ms–1 s, PING: LONG with the echoes left and right in turn), TONE (dark / bright / vintage: darker, wobbly, a little hiss). The time glides when you turn it.
 - **DELAY MOD:** its own sine LFO on the time (RATE, DEPTH), LEVEL (the delay's return) and SYNC (the time from the tempo:
   1/32 … 1/1D, triplets and dotted too; OFF: TIME sets it).
 - **COMP:** THRESH, AMOUNT (0 is off), RELEASE, GAIN.
@@ -133,7 +136,7 @@ condition, an amber corner a lock, an S a bass slide.
 | FX | the master section and the LFO; again for its next page (SEL + FX: every effect off) |
 | SEQ | the track's loop (start, length, clock, direction); shuffle, groove, rotate; tempo, chain, glide, master length |
 | REC | record knob moves and hits into the steps (held + a knob: clear that knob's locks; SEL + REC: clear the track's locks; twice: the whole track) |
-| GLO | GLOBAL (BPM, MIDI channel, MIDI out, sync; the CPU load), KITS, OPTIONS (inverse odds, mute mode, velocity recording, clock while stopped), MIDI (single / multi channel, CC in on / off, thru, CC out), SYSTEM (factory reset: RESET YES, then SAVE) (SEL + GLO: the kit before) |
+| GLO | GLOBAL (BPM, MIDI channel, MIDI out, sync; the CPU load), KITS, OPTIONS (inverse odds, mute mode, velocity recording, clock while stopped), MIDI (single / multi channel, CC in on / off, thru, CC out), SYSTEM (factory reset: RESET YES, then SAVE; OUTPUT +6 dB: the output chip's full range) (SEL + GLO: the kit before) |
 | ALGORITHM | the selected voice's algorithm and mode (9 sounds; V3, V4: 12) |
 | SELECT / K1–K4 / PRESETS | page / values / project slot (1–8) |
 | SAVE · SEL + SAVE | save to the slot · load it (stopped) |

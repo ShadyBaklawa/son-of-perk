@@ -41,16 +41,16 @@ static volatile uint32_t audio_us;             /* (the device: the render's time
 __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
 {
     uint32_t off, i;
-    int32_t mix[BLK], snd[BLK];
+    int32_t mix[BLK], mixr[BLK], snd[BLK];
 #ifndef DINGHY_HOST
     uint32_t t0 = fm1_ticks(), us;
 #endif
     for (off = 0; off + BLK <= n; off += BLK) {
-        for (i = 0; i < BLK; i++) mix[i] = snd[i] = 0;
+        for (i = 0; i < BLK; i++) mix[i] = mixr[i] = snd[i] = 0;
         seq_tick(BLK);
-        voices_render(mix, snd, BLK);
-        for (i = 0; i < BLK; i++) { mix[i] = MUL15(mix[i], 21000); snd[i] = MUL15(snd[i], 21000); }   /* four voices' headroom */
-        fx_render(mix, snd, out + 2u * off, BLK);
+        voices_render2(mix, mixr, snd, BLK);
+        for (i = 0; i < BLK; i++) { mix[i] = MUL15(mix[i], 21000); mixr[i] = MUL15(mixr[i], 21000); snd[i] = MUL15(snd[i], 21000); }   /* four voices' headroom */
+        fx_render(mix, mixr, snd, out + 2u * off, BLK);
     }
 #ifndef DINGHY_HOST
     us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;   /* the GLOBAL page shows the worst of each second */
@@ -237,20 +237,22 @@ static struct {
     uint32_t magic;
     uint8_t odds_inv, mute_snd, vel_rec, clk_always;   /* OPTIONS: ODDS, MUTE, VELO, CLOCK */
     uint8_t multi, cc_off, thru, cc_out;        /* MIDI: MODE (SINGLE / MULTI), CC IN (0: on), THRU, CC OUT */
+    uint8_t boost, pad1, pad2, pad3;            /* (0.9) SYSTEM: OUTPUT (NORMAL / +6 dB) */
 } set;
 #define SET_SIZE_V07 8u
+#define SET_SIZE_V08 16u
 #define SET_MAGIC 0x5053u
 
 /* ======================================================================== the parameters on the screen */
 enum { F_NUM, F_DECAY, F_HZ, F_LIST, F_PCT, F_PLAIN, F_OMNI, F_DTIME, F_RAT, F_LRATE, F_BIP, F_CHAIN, F_STEP, F_KIT,
-       F_BITS, F_SHIFT, F_SEMI, F_NOTE, F_SPEED, F_HZ0, F_HZ127, F_PARTS, F_MASK, F_CYC, F_BIP64, F_BPM, F_MLEN, F_ROT, F_CHORD };
+       F_BITS, F_SHIFT, F_SEMI, F_NOTE, F_SPEED, F_HZ0, F_HZ127, F_PARTS, F_MASK, F_CYC, F_BIP64, F_BPM, F_MLEN, F_ROT, F_CHORD, F_PAN };
 typedef struct { uint8_t *p; const char *name; int32_t min, max; uint8_t fmt; const char *const *list; } pval_t;
 
 static const char *const TRK_NAME[NTRK] = {"V1", "V2", "V3", "V4", "BS"};
 
 static const char *const L_VCF[] = {"LP", "BP", "HP"};
 static const char *const L_ALGO_N[] = {"1", "2", "3", "4"};
-static const char *const L_RANGE[] = {"SHORT", "LONG"};
+static const char *const L_RANGE[] = {"SHORT", "LONG", "PING"};
 static const char *const L_TONE[] = {"DARK", "BRIGHT", "VINTAGE"};
 static const char *const L_DSYNC[NDSYNC] = {"OFF", "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4",
                                             "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1", "1/1D"};
@@ -261,6 +263,7 @@ static const char *const L_CLKOUT[] = {"PLAYING", "ALWAYS"};
 static const char *const L_MMODE[] = {"SINGLE", "MULTI"};
 static const char *const L_NOYES[] = {"NO", "YES"};
 static const char *const L_ONOFF[] = {"ON", "OFF"};
+static const char *const L_BOOST[] = {"NORMAL", "+6 dB"};
 static const char *const L_OUT[] = {"OFF", "NOTES", "CLOCK", "BOTH"};
 static const char *const L_SYNC[] = {"INT", "MIDI"};
 static const char *const L_CLK[NCLK] = {"/8", "/4", "/3", "/2", "x3/4", "x1", "x3/2", "x2", "x3", "x4", "x8"};
@@ -347,6 +350,7 @@ static pval_t knob(uint32_t k)
         default:
             if (k == 0) return pv(&lfo_tgt, "LFO>", 0, NKNOB - 1, F_LIST, L_KNOB);
             if (k == 1) { if (!P.ldep[sel_trk][lfo_tgt]) P.ldep[sel_trk][lfo_tgt] = LDEP_0; return pv(&P.ldep[sel_trk][lfo_tgt], "DEPTH", 1, 127, F_BIP, 0); }
+            if (k == 2) return pv(&q[VP_PAN], "PAN", -63, 63, F_PAN, 0);   /* (signed: 0 the middle) */
             return pv(0, "", 0, 0, F_NUM, 0);
         }
     case SEC_FX:
@@ -354,7 +358,7 @@ static pval_t knob(uint32_t k)
         case 0:
             if (k == 0) return pv(&P.fx[FX_DTIME], "TIME", 0, 127, F_DTIME, 0);
             if (k == 1) return pv(&P.fx[FX_DFB], "FDBK", 0, 127, F_PCT, 0);
-            if (k == 2) return pv(&P.fx[FX_DRANGE], "RANGE", 0, 1, F_LIST, L_RANGE);
+            if (k == 2) return pv(&P.fx[FX_DRANGE], "RANGE", 0, 2, F_LIST, L_RANGE);
             return pv(&P.fx[FX_DTONE], "TONE", 0, 2, F_LIST, L_TONE);
         case 1:
             if (k == 0) return pv(&P.fx[FX_DRATE], "RATE", 0, 127, F_NUM, 0);
@@ -441,6 +445,7 @@ static pval_t knob(uint32_t k)
             return pv(&set.cc_out, "CC OUT", 0, 1, F_LIST, L_OFFON);
         case GP_SYS:
             if (k == 0) return pv(&sys_reset, "RESET", 0, 1, F_LIST, L_NOYES);
+            if (k == 1) return pv(&set.boost, "OUTPUT", 0, 1, F_LIST, L_BOOST);
             return pv(0, "", 0, 0, F_NUM, 0);
         default:
             if (k == 0) return pv((uint8_t *)&P.bpm, "BPM", 20, 420, F_BPM, 0);
@@ -486,7 +491,7 @@ static char *put_u(char *d, uint32_t u)
     *d = 0;
     return d;
 }
-static int32_t pv_get(const pval_t *v) { return v->fmt == F_BPM ? (int32_t)P.bpm : (int32_t)*v->p; }
+static int32_t pv_get(const pval_t *v) { return v->fmt == F_BPM ? (int32_t)P.bpm : v->fmt == F_PAN ? (int32_t)(int8_t)*v->p : (int32_t)*v->p; }
 static void fmt_val(const pval_t *v, char *d)
 {
     uint32_t x = (uint32_t)pv_get(v);
@@ -521,6 +526,7 @@ static void fmt_val(const pval_t *v, char *d)
         break;
     case F_MLEN: if (!x) put_s(d, "OFF"); else put_u(d, x); break;
     case F_CHORD: put_s(d, CHORD_NAME[x * 8u / 128u]); break;
+    case F_PAN: { int32_t r = (int32_t)x; if (!r) put_s(d, "MID"); else { *d++ = r < 0 ? 'L' : 'R'; put_u(d, (uint32_t)(r < 0 ? -r : r)); } break; }
     case F_ROT: { int32_t r = (int8_t)(x << 4) >> 4; if (!r) put_s(d, "0"); else { *d++ = r > 0 ? '>' : '<'; put_u(d, (uint32_t)(r > 0 ? r : -r)); } break; }
     default: put_u(d, x); break;
     }
@@ -1456,6 +1462,7 @@ static void encoders(void)
             continue;
         }
         if (v.fmt == F_BPM) { P.bpm = (uint16_t)clampi((int32_t)P.bpm + e, v.min, v.max); continue; }
+        if (v.fmt == F_PAN) { *v.p = (uint8_t)(int8_t)clampi((int32_t)(int8_t)*v.p + e, v.min, v.max); continue; }
         if (v.fmt == F_ROT) { rotate_track(sel_trk, e); rot_show = (uint8_t)((rot_show + (uint32_t)e) & 15u); continue; }
         *v.p = (uint8_t)clampi((int32_t)*v.p + e, v.min, v.max);
     }
@@ -1484,8 +1491,10 @@ static void factory_reset(void)
 static void app_main(void)
 {
     uint32_t prev = 0, k, gs = ~0u, set_dirty = 0, t_set = 0, last_set;
-    if (settings_load(&set, sizeof set) && settings_load(&set, SET_SIZE_V07) == 0)   /* (saved before 0.8: no options) */
-        memset((uint8_t *)&set + SET_SIZE_V07, 0, sizeof set - SET_SIZE_V07);
+    if (settings_load(&set, sizeof set)) {     /* (saved before 0.9: what they had, the rest off) */
+        if (settings_load(&set, SET_SIZE_V08) == 0) memset((uint8_t *)&set + SET_SIZE_V08, 0, sizeof set - SET_SIZE_V08);
+        else if (settings_load(&set, SET_SIZE_V07) == 0) memset((uint8_t *)&set + SET_SIZE_V07, 0, sizeof set - SET_SIZE_V07);
+    }
     if (set.magic != SET_MAGIC || set.slot > 7u || set.ch > 16u) {
         memset(&set, 0, sizeof set); set.sync = 1; set.magic = SET_MAGIC;
     }
@@ -1690,7 +1699,7 @@ static void app_main(void)
         /* ---- the settings (slot, MIDI) 2 s after a change, when stopped */
         {
             uint32_t sig = set_sig();
-            opt_odds_inv = set.odds_inv; opt_mute_snd = set.mute_snd;
+            opt_odds_inv = set.odds_inv; opt_mute_snd = set.mute_snd; out_boost = set.boost;
             if (sig != last_set) { last_set = sig; set_dirty = 1; t_set = fm1_ms; }
             if (set_dirty && !playing && fm1_ms - t_set > 2000u) { settings_save(&set, sizeof set); set_dirty = 0; }
         }
