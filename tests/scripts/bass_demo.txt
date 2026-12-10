@@ -1,0 +1,97 @@
+# Son of Perk 0.8: the bass. A full mix; the bass solo with LASER and BRIGHT swept; its 8 sounds (SEL + HOME)
+# on pattern B; ACID on pattern C (slides) in the full mix, the cutoff swept
+100 btn 12
+1500 shot
+4000 keys 0x400
+4100 keys 0
+4200 btn 5
+4300 btn 8
+4600 shot
+4700 enc 5 6
+5000 enc 5 6
+5300 enc 5 6
+5600 enc 5 6
+5900 enc 5 6
+6200 enc 5 6
+6500 enc 5 6
+6800 enc 5 6
+7100 enc 5 6
+7400 enc 5 6
+7700 enc 5 -6
+8000 enc 5 -6
+8300 enc 5 -6
+8600 enc 5 -6
+8900 enc 5 -6
+9200 enc 5 -6
+9500 enc 5 -6
+9800 enc 5 -6
+10100 enc 5 -6
+10400 enc 5 -6
+10700 enc 4 -8
+10950 enc 4 -8
+11200 enc 4 -8
+11450 enc 4 -8
+11700 enc 4 -8
+11950 enc 4 -8
+12200 enc 4 8
+12450 enc 4 8
+12700 enc 4 8
+12950 enc 4 8
+13200 enc 4 8
+13450 enc 4 8
+13700 shot
+12000 keys 0x8000
+12100 keys 0
+12500 btndown 3
+12520 btn 8
+12540 btnup 3
+12800 shot
+15000 btndown 3
+15020 btn 8
+15040 btnup 3
+17500 btndown 3
+17520 btn 8
+17540 btnup 3
+20000 btndown 3
+20020 btn 8
+20040 btnup 3
+22500 btndown 3
+22520 btn 8
+22540 btnup 3
+25000 btndown 3
+25020 btn 8
+25040 btnup 3
+27500 btndown 3
+27520 btn 8
+27540 btnup 3
+30000 btndown 3
+30020 btn 8
+30040 btnup 3
+32500 btndown 3
+32520 btn 8
+32540 btnup 3
+32600 btndown 3
+32620 btn 8
+32640 btnup 3
+32700 keys 0x20000
+32800 keys 0
+32900 btn 5
+33000 btn 6
+35000 enc 2 -5
+35400 enc 2 -5
+35800 enc 2 -5
+36200 enc 2 -5
+36600 enc 2 -5
+37000 enc 2 -5
+37400 enc 2 -5
+37800 enc 2 -5
+38200 enc 2 5
+38600 enc 2 5
+39000 enc 2 5
+39400 enc 2 5
+39800 enc 2 5
+40200 enc 2 5
+40600 enc 2 5
+41000 enc 2 5
+41400 shot
+45400 end

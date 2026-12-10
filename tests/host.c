@@ -120,7 +120,22 @@ static int host_save(uint8_t *a, uint32_t max, const void *p, uint32_t n, const 
     a[0] = 1; a[1] = (uint8_t)n; a[2] = (uint8_t)(n >> 8); a[3] = (uint8_t)(n >> 16);
     memcpy(a + 4, p, n);
     printf("%6u ms  %s %u saved (%u B)\n", fm1_ms, what, i, n);
+    if (!strcmp(what, "slot") && getenv("HOST_SLOT_OUT")) {   /* (a test: what was saved, to a file) */
+        FILE *f = fopen(getenv("HOST_SLOT_OUT"), "wb");
+        if (f) { fwrite(p, 1, n, f); fclose(f); }
+    }
     return 0;
+}
+/* HOST_SLOT_IN=file: slot 1 holds that file at the start (a test: a project saved by an older build) */
+static void host_slot_in(void)
+{
+    const char *fn = getenv("HOST_SLOT_IN");
+    FILE *f = fn ? fopen(fn, "rb") : 0;
+    size_t n;
+    if (!f) return;
+    n = fread(host_slot[0] + 4, 1, SLOT_MAX, f);
+    fclose(f);
+    host_slot[0][0] = 1; host_slot[0][1] = (uint8_t)n; host_slot[0][2] = (uint8_t)(n >> 8); host_slot[0][3] = (uint8_t)(n >> 16);
 }
 static int settings_load(void *p, uint32_t n) { return host_load(host_set, SECTOR_MAX, p, n); }
 static int settings_save(const void *p, uint32_t n) { return host_save(host_set, SECTOR_MAX, p, n, "settings", 0); }
@@ -383,6 +398,7 @@ int main(int argc, char **argv)
     if (argc > 2) read_script(argv[2]);
     if (argc > 3) frame_fps = (uint32_t)atoi(argv[3]);
     perf_open();
+    host_slot_in();
     app_main();
     return 0;
 }

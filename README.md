@@ -6,7 +6,7 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.7 test builds. The 0.5 build installed and ran on an FM-1; the newer features are not tested on one yet.** Everything below runs on the computer
+> **Status: 0.8 test builds. An earlier test build installed and ran on an FM-1; the newer features, the bass among them, are not tested on one yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.
 
 ![the screen](docs/screen.png)
@@ -45,9 +45,24 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
   envelope modulation. Inspired by Reaktor's Bit Designer; an original effect. See the manual.
 - **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive, BIT); again: back as they were.
 
+## The bass
+
+A fifth track, **BS** (D#4): a mono additive bass of up to 32 sine partials, with its own envelope, glide and resonant
+filter. An original design inspired by additive bass synths such as the Reaktor ensemble Lazerbass.
+
+- **SOUND:** NOTE, DECAY, BRIGHT (rolls off the upper partials), LASER (sweeps the periodic filter's peaks along the
+  partials). OUT and LFO as the voices; SWITCH adds RESO. ALGO: SAW, SQUARE, SPECT (impulse, triangle, formant).
+- **PART:** PARTS (4–32), BEAT (each partial a little off), DISP (stretched or squeezed partials), SUB (a sine an octave
+  down). **SPECT:** the periodic filter's AMOUNT, CYCLES, PEAK, LIN / LOG. **GROUP:** MASK (every 2nd … 8th partial),
+  SHIFT and BAL of that group, PHASE (reset, free, random). **MOD:** its envelope's ATTACK and DECAY, and how far it
+  moves BRIGHT and LASER. **GLIDE:** GLIDE, >CUT (the envelope on the cutoff), ACCENT, RESO.
+- **Notes:** hold a step and turn K1 on SOUND. **SLIDE:** hold a step, K3 on SEQ (the note glides into the next one).
+- **SEL + HOME** with BS selected: its 8 sounds (LASER, ACID, SUB, FORMANT, METAL, ZAP, DRONE, GROWL). The kits leave
+  the bass alone; RANDOM ALL gives it a new sound and line.
+
 ## The sequencer
 
-Four tracks of 16 steps, one per voice, in 16 patterns (banks A–D, four each: A1 … D4).
+Five tracks of 16 steps, one per voice and one for the bass, in 16 patterns (banks A–D, four each: A1 … D4).
 
 - **SEQ, page LOOP (per track):** START (the loop's first step), LENGTH 1–16, CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2 x3
   x4 x8; x3/4 and x3/2 are the triplet clocks), DIR (forward, reverse, ping-pong, random).
@@ -77,15 +92,15 @@ sets how far the LFO moves it, up or down (DEPTH); every one of the eight knobs 
 
 Sixteen factory presets: the kits STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE, and the full presets
 TOXIC, RUST, SIGNAL, MOTOR, HOLLOW, ACID, VOID, FURNACE (these set the delay, compressor, drive and LFO too); and eight
-user kits. **SEL + ARP** is RANDOM ALL: every voice, the master section, the LFO, each track's feel and a new pattern
+user kits. **SEL + ARP** is RANDOM ALL: every voice, the bass and a bass line, the master section, the LFO, each track's feel and a new pattern
 in the one being edited; **SEL + GLO** right after swaps back (and again to the random). **SEL + HOME** loads
 the next built-in kit into the four voices (the pattern stays); **SEL + GLO** swaps back to the voices before. On GLO's
-KIT page, K1 picks a kit: SAVE keeps the four voices, their LFO depths and the master section as the user kit picked,
+KIT page, K1 picks a kit: SAVE keeps the four voices, the bass, their LFO depths and the master section as the user kit picked,
 SEL + SAVE loads the kit picked. Each empty project slot starts with its own kit.
 
 ## The screen
 
-One industrial style in three views, with the 4 × 16 LED grid in the same place in each:
+One industrial style in three views, with the 5 × 16 LED grid in the same place in each:
 
 - **Panel** (the voice pages and GLO): four drawn knobs for the page, the voice's other four knobs as bars, the track's
   loop, and a level meter per voice and for the output.
@@ -95,16 +110,16 @@ One industrial style in three views, with the 4 × 16 LED grid in the same place
   reduction), the output and the LFO, the box of the page being edited lit in amber; the voices light up as they play.
 
 Orange LEDs are steps, red ones accents, white the step playing, amber the held step; a notch is a ratchet, a dot a
-condition, an amber corner a lock.
+condition, an amber corner a lock, an S a bass slide.
 
 ## The panel
 
 | | |
 | --- | --- |
 | White keys | the 16 steps of the selected track: tap on/off, hold for an accent (a white top); held, the knobs edit the step |
-| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 (select; stopped, it plays; REC on, it records) · F#4 G#4 A#4 C#5 patterns 1–4 of the bank (switched at the bar; hold one and press another to copy) · D#5 the next bank (A–D) |
+| Black keys | F#3 V1 · G#3 V2 · A#3 V3 · C#4 V4 · D#4 BS, the bass (select; stopped, it plays; REC on, it records) · F#4 G#4 A#4 C#5 patterns 1–4 of the bank (switched at the bar; hold one and press another to copy) · D#5 the next bank (A–D) |
 | PLAY | start / stop (SEL + PLAY: back to the start) |
-| HOME / EDIT | the voice's pages (SEL + EDIT goes back; SEL + HOME: the next kit) |
+| HOME / EDIT | the voice's pages (SEL + EDIT goes back; SEL + HOME: the next kit, or with BS selected the next bass sound) |
 | FX | the master section and the LFO; again for its next page (SEL + FX: every effect off) |
 | SEQ | the track's loop (start, length, clock, direction); shuffle and groove; tempo, chain, glide |
 | REC | record knob moves and hits into the steps (held + a knob: clear that knob's locks; SEL + REC: clear the track's locks) |
@@ -115,10 +130,10 @@ condition, an amber corner a lock.
 | ENV · LFO | mute · solo the selected track |
 | OCT− / OCT+ | previous / next track (with SEL held: nudge the tempo) |
 | ARP | tap tempo (SEL + ARP: RANDOM ALL) |
-| SEL + a knob | on a voice page: the same change on all four voices |
+| SEL + a knob | on a voice page: the same change on all four drum voices |
 
-**MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's. The
-clock and start/stop are followed when SYNC is MIDI. OUT sends every hit as notes 36–39 (NOTES), the MIDI clock and start / stop (CLOCK), or both.
+**MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. Notes 48 and up play the bass two octaves down (C3 plays C1; velocity 120+ is an accent). CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's, 48–55 the bass's. The
+clock and start/stop are followed when SYNC is MIDI. OUT sends every hit as notes 36–39 and the bass as its own notes on the next channel (OMNI: 1) (NOTES), the MIDI clock and start / stop (CLOCK), or both.
 
 ## Install
 

@@ -26,6 +26,7 @@ complete source under the same licence too.
 ## Trademarks
 
 "Felucca" and "Hügelton Instruments" are names of Hügelton Instruments; "M-VAVE", "FM-1", "SMK-37" and "MKE-P37"
-belong to their owners. "Erica Synths" and "Pērkons" are names of Erica Synths. Son of Perk is an independent work
-inspired by four-voice hybrid drum machines: every sound is synthesised by its own code, it contains no code, samples or
-artwork of any other instrument, and it is not made or endorsed by any of them.
+belong to their owners. "Erica Synths" and "Pērkons" are names of Erica Synths; "Reaktor", and its ensembles named in
+the docs (Bit Designer, Lazerbass), belong to Native Instruments and their authors. Son of Perk is an independent work
+inspired by four-voice hybrid drum machines and additive bass synths: every sound is synthesised by its own code, it
+contains no code, samples, presets or artwork of any other instrument, and it is not made or endorsed by any of them.

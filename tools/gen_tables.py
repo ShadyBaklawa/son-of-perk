@@ -92,6 +92,33 @@ def main():
     out.append(arr("RV_MS", "uint16_t", rms, 16))
     out.append("")
 
+
+    # the bass (perk_bass.c): its nine spectra, 32 partials each, Q15 (the strongest 32767; a minus: that partial inverted)
+    def spec(w, k):
+        odd = k % 2 == 1
+        if w == 0: return 1 / k                                     # SAW
+        if w == 1: return (1 / k) * (2.2 if not odd else 1.0)       # DUAL: a saw and its octave
+        if w == 2: return 1 / math.sqrt(k)                          # BRIGHT: a saw that falls slower
+        if w == 3: return 1 / k if odd else 0.0                     # SQUARE
+        if w == 4: return abs(math.sin(math.pi * k / 4)) / k        # PULSE 25 %
+        if w == 5: return abs(math.sin(math.pi * k / 8)) / k        # NARROW 12.5 %
+        if w == 6: return 1.0                                       # IMPULSE: every partial alike
+        if w == 7: return (1 if (k // 2) % 2 == 0 else -1) / (k * k) if odd else 0.0   # TRIANGLE
+        return (1 / k) * (1 + 3 * math.exp(-((k - 7) / 2.0) ** 2))  # FORMANT: a bump around the 7th
+    spc = []
+    for w in range(9):
+        row = [spec(w, k) for k in range(1, 33)]
+        m = max(abs(x) for x in row)
+        spc += [round(32767 * x / m) for x in row]
+    out.append("/* the bass: nine spectra (SAW DUAL BRIGHT, SQUARE PULSE NARROW, IMPULSE TRIANGLE FORMANT), 32 partials, Q15 */")
+    out.append(arr("BASS_SPEC", "int16_t", spc, 16))
+    out.append("")
+    out.append("/* log2(k) Q8, k = 0..32 (the periodic filter's LOG mode) */")
+    out.append(arr("LOG2_Q8", "uint16_t", [0] + [round(256 * math.log2(k)) for k in range(1, 33)], 11))
+    out.append("")
+    out.append("/* each partial's share of the beating, Q8 (-256..256): a fixed spread */")
+    out.append(arr("BEAT_SPREAD", "int16_t", [round(256 * math.sin(k * 2.39996)) for k in range(1, 33)], 16))
+    out.append("")
     OUT.write_text("\n".join(out) + "\n")
     print("tables ->", OUT)
 

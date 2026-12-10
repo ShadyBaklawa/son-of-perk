@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Son of Perk: the sequencer, in the audio interrupt (a tick every 32 frames: 0.73 ms).
  *
- *   tracks     four, 16 steps each, each with its own loop (START, LENGTH 1..16), CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2
+ *   tracks     five (the four drums and the bass), 16 steps each, each with its own loop (START, LENGTH 1..16), CLOCK (/8 /4 /3 /2 x3/4 x1 x3/2 x2
  *              x3 x4 x8 of the 16th: x3/4 and x3/2 are triplets),
  *              DIRECTION (forward, reverse, ping-pong, random) and SHUFFLE (0..15: every second step late)
- *   steps      on, accent; RATCHET 1..5 hits spread over the step; a CONDITION: odds (1/2 1/3 1/4 1/8: the first of so
+ *   steps      on, accent (the bass: SLIDE, and its note is the step's TUNE lock); RATCHET 1..5 hits spread over the step; a CONDITION: odds (1/2 1/3 1/4 1/8: the first of so
  *              many passes; 2/3 3/4 4/5 7/8: all but the last) or a chance (10 25 50 90 %); up to 8 knob LOCKS
  *   GROOVE     per track: A B C (fixed level maps of the 16 steps) or RND (each hit a little softer at random)
  *   patterns   16 (A1..D4); a change waits for the bar (16 16ths); CHAIN plays the first 2..16 in turn, a bar each
@@ -41,11 +41,12 @@ static const uint8_t GROOVE[3][16] = {          /* level %: our own three maps *
     {100, 64, 64, 82, 92, 64, 72, 64, 100, 64, 64, 82, 92, 70, 82, 76},
 };
 
-/* ---- MIDI out of the hits: the main loop sends them */
-static volatile uint8_t hitq[32];
+/* ---- MIDI out of the hits: the main loop sends them (HIT_BASS | the note: the bass's) */
+#define HIT_BASS 0x100u
+static volatile uint16_t hitq[32];
 static volatile uint32_t hitq_w, hitq_r;
-static const uint8_t TRK_NOTE[NTRK] = {36, 37, 38, 39};
-static void hit_out(uint32_t note) { if (hitq_w - hitq_r < 32u) { hitq[hitq_w % 32u] = (uint8_t)note; hitq_w++; } }
+static const uint8_t TRK_NOTE[NTRK] = {36, 37, 38, 39, 0};
+static void hit_out(uint32_t note) { if (hitq_w - hitq_r < 32u) { hitq[hitq_w % 32u] = (uint16_t)note; hitq_w++; } }
 
 static int trk_live(uint32_t t)
 {
@@ -53,13 +54,14 @@ static int trk_live(uint32_t t)
     return !P.solo || (P.solo >> t & 1u);
 }
 
-/* ---- the triggers from the main loop (keys, MIDI in): track | velocity << 2 */
-static volatile uint16_t trigq[16];
+/* ---- the triggers from the main loop (keys, MIDI in): track | velocity << 3 | a note << 10 (the bass; 0: its knob's) */
+static volatile uint32_t trigq[16];
 static volatile uint32_t trigq_w, trigq_r;
-static void trig_push(uint32_t t, uint32_t vel)
+static void trig_note(uint32_t t, uint32_t vel, uint32_t note)
 {
-    if (trigq_w - trigq_r < 16u) { trigq[trigq_w % 16u] = (uint16_t)(t | vel << 2); trigq_w++; }
+    if (trigq_w - trigq_r < 16u) { trigq[trigq_w % 16u] = t | (vel & 127u) << 3 | (note & 127u) << 10; trigq_w++; }
 }
+static void trig_push(uint32_t t, uint32_t vel) { trig_note(t, vel, 0); }
 
 /* ---- a step's condition: does it play on this pass? */
 static int cond_ok(uint32_t c, uint32_t pass)
@@ -97,8 +99,15 @@ static void fire_step(uint32_t t)
     if (!(st & ST_ON) || !trk_live(t) || !cond_ok(X_COND(x), k->pass)) return;
     k->rat_vel = (uint8_t)step_vel(t, s, st);
     k->rat_lk = (uint8_t)s;
-    voice_trigger(t, k->rat_vel, P.pat[pat].lock[t][s]);
-    hit_out(TRK_NOTE[t]);
+    if (t == TRK_BASS) {                        /* the bass: a slide, and the note out */
+        uint8_t n = P.pat[pat].lock[t][s][VP_TUNE];
+        BA.slide_next = (uint8_t)((st & ST_SLIDE) != 0u);
+        voice_trigger(t, k->rat_vel, P.pat[pat].lock[t][s]);
+        hit_out(HIT_BASS | (n != NOLOCK ? n : P.vp[t][VP_TUNE]));
+    } else {
+        voice_trigger(t, k->rat_vel, P.pat[pat].lock[t][s]);
+        hit_out(TRK_NOTE[t]);
+    }
     if (X_RAT(x)) {                             /* the ratchet: the other hits spread over the step */
         k->rat_left = (uint8_t)X_RAT(x);
         k->rat_step = Q24 / (X_RAT(x) + 1u);
@@ -200,7 +209,8 @@ static void seq_tick(uint32_t frames)
     while (trigq_r != trigq_w) {                /* the keys and MIDI first: they play now */
         uint32_t x = trigq[trigq_r % 16u];
         trigq_r++;
-        voice_trigger(x & 3u, x >> 2, 0);
+        if ((x & 7u) == TRK_BASS) BA.note_in = (uint8_t)(x >> 10);
+        voice_trigger(x & 7u, x >> 3 & 127u, 0);
     }
     if (play_req) { play_req = 0; seq_start(); }
     if (stop_req) { stop_req = 0; playing = 0; }

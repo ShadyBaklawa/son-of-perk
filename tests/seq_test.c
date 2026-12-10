@@ -21,6 +21,9 @@ static void reset(void)
     memset(&P, 0, sizeof P);
     for (t = 0; t < NPAT; t++) memset(P.pat[t].lock, NOLOCK, sizeof P.pat[t].lock);
     for (t = 0; t < NTRK; t++) { P.len[t] = 16; P.clk[t] = CLK_X1; P.vp[t][VP_DECAY] = 20; P.vp[t][VP_LEVEL] = 100; P.vp[t][VP_CUT] = 127; }
+    P.vp[TRK_BASS][VP_TUNE] = 33; P.vp[TRK_BASS][VP_DECAY] = 90; P.vp[TRK_BASS][VP_P1] = 60;
+    P.bv[BV_PARTS] = 90; P.bv[BV_GLIDE] = 60; P.bv[BV_DISP] = P.bv[BV_SHIFT] = P.bv[BV_BAL] = 64;
+    P.bv[BV_M2BRT] = P.bv[BV_M2PF] = P.bv[BV_M2CUT] = 64;
     P.bpm = 120; P.chain = 1;
     tempo_inc = 1200u * 253624u / 100000u;
     hitq_r = hitq_w;
@@ -28,19 +31,24 @@ static void reset(void)
     play_req = 1;
 }
 /* run n 16ths; count track t's hits */
-static uint32_t hits[NTRK];
+static uint32_t hits[NTRK], bass_notes[16], nbass;
 static uint32_t pos_log[64], npos;
 static void run16(uint32_t n)
 {
     int32_t mix[32], snd[32];
     uint32_t frames = n * 5513u, f, last = 0xFF;
     memset(hits, 0, sizeof hits);
-    npos = 0;
+    npos = 0; nbass = 0;
     for (f = 0; f < frames; f += 32u) {
         memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
         seq_tick(32);
         voices_render(mix, snd, 32);
-        while (hitq_r != hitq_w) { hits[hitq[hitq_r % 32u] - 36u]++; hitq_r++; }
+        while (hitq_r != hitq_w) {
+            uint32_t x = hitq[hitq_r % 32u];
+            hitq_r++;
+            if (x & HIT_BASS) { hits[TRK_BASS]++; if (nbass < 16u) bass_notes[nbass++] = x & 127u; }
+            else hits[x - 36u]++;
+        }
         if (ui_pos[1] != last && npos < 64u) { pos_log[npos++] = ui_pos[1]; last = ui_pos[1]; }
     }
 }
@@ -138,6 +146,42 @@ int main(void)
         reset(); P.fx[FX_LLEVEL] = 127; P.fx[FX_LSHAPE] = (uint8_t)i; P.fx[FX_LRATE] = 100; P.fx[FX_LSYNC] = 0;
         for (k = 0; k < 44100u / 32u; k++) { lfo_tick(32); if (lfo_now < lo) lo = lfo_now; if (lfo_now > hi) hi = lfo_now; }
         check("an LFO shape spans most of +-1", lo < -20000 && hi > 20000, (long)i);
+    }
+    /* the bass: a step's TUNE lock is its note; no lock: the voice's TUNE; the notes go out */
+    reset(); P.pat[0].step[TRK_BASS][0] = P.pat[0].step[TRK_BASS][4] = ST_ON; P.pat[0].lock[TRK_BASS][0][VP_TUNE] = 45;
+    run16(1); check("bass: step 1 plays its note (A2, 45)", BA.target == (45 << 12) && V[TRK_BASS].on, BA.target >> 12);
+    check("bass: the note goes out (MIDI out)", nbass == 1u && bass_notes[0] == 45u, (long)bass_notes[0]);
+    run16(4); check("bass: step 5, no lock: the voice's TUNE (A1, 33)", BA.target == (33 << 12) && nbass == 1u && bass_notes[0] == 33u, BA.target >> 12);
+    /* a slide: no new envelope (the level never drops to silence), the pitch glides there */
+    reset(); P.pat[0].step[TRK_BASS][0] = ST_ON; P.pat[0].step[TRK_BASS][1] = ST_ON | ST_SLIDE;
+    P.pat[0].lock[TRK_BASS][0][VP_TUNE] = 33; P.pat[0].lock[TRK_BASS][1][VP_TUNE] = 45;
+    {
+        int32_t mix[32], snd[32];
+        uint32_t f, low = ENV_ONE, mid = 0, at_slide = 0;
+        for (f = 0; f < 5513u + 44100u; f += 32u) {    /* (the step, then a second of the slide) */
+            seq_tick(32); voices_render(mix, snd, 32);
+            if (BA.target == (45 << 12)) {
+                if (!at_slide) at_slide = f;
+                if (f - at_slide < 2000u && V[TRK_BASS].env < low) low = V[TRK_BASS].env;   /* (the slide's moment) */
+                if (f - at_slide > 2000u && f - at_slide < 2100u) mid = (uint32_t)BA.pitch;
+            }
+        }
+        check("slide: the level never drops (no new envelope)", at_slide && low > ENV_ONE / 8u, (long)(low >> 20));
+        check("slide: 45 ms in, the pitch is on its way (between the notes)", mid > (33u << 12) && mid < (45u << 12), (long)(mid >> 8));
+        check("slide: a second later, within a quarter semitone of it (GLIDE 60: ~0.2 s)", BA.pitch >= (45 << 12) - (4 << 8) && BA.pitch <= (45 << 12), BA.pitch >> 8);
+    }
+    /* not a slide: a new note starts from silence (its own envelope) */
+    reset(); P.pat[0].step[TRK_BASS][0] = P.pat[0].step[TRK_BASS][1] = ST_ON; P.pat[0].lock[TRK_BASS][1][VP_TUNE] = 45;
+    {
+        int32_t mix[32], snd[32];
+        uint32_t f, low = ENV_ONE;
+        for (f = 0; f < 5513u + 2000u; f += 32u) {
+            seq_tick(32);
+            if (f > 4000u && V[TRK_BASS].env < low) low = V[TRK_BASS].env;   /* (right after the trigger, before the block) */
+            voices_render(mix, snd, 32);
+        }
+        check("no slide: the next note starts its envelope again (from silence)", low == 0u, (long)(low >> 20));
+        check("no slide: and its pitch jumps (no glide)", BA.pitch == (45 << 12), BA.pitch >> 8);
     }
     printf(fails ? "SEQ TEST FAILED (%d)\n" : "SEQ TEST PASSED\n", fails);
     return fails != 0;

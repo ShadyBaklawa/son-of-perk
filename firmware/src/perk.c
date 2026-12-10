@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Son of Perk: a four-voice drum synthesizer for the M-VAVE FM-1. An original work in the spirit of the big hybrid drum
- * machines: four voices with the same eight knobs, three algorithms of three modes each, a drive and a send per voice,
- * a delay, a compressor, a sequencer with ratchets, odds, clocks and knob locks. No code, samples or artwork of any
- * other instrument; every sound is synthesised.
+/* Son of Perk: a four-voice drum synthesizer for the M-VAVE FM-1, and a bass. An original work in the spirit of the big
+ * hybrid drum machines: four voices with the same eight knobs, three algorithms of three modes each, a drive and a send
+ * per voice, a delay, a compressor, a sequencer with ratchets, odds, clocks and knob locks; and a fifth track, BS, an
+ * additive mono bass (perk_bass.c) with a note per step. No code, samples or artwork of any other instrument; every
+ * sound is synthesised.
  *
  *   KEYS   white: the 16 steps of the selected track (tap: on / off; hold: accent; held, the knobs edit the step)
- *          black: F#3 V1  G#3 V2  A#3 V3  C#4 V4  (select; stopped: play it)
+ *          black: F#3 V1  G#3 V2  A#3 V3  C#4 V4  D#4 BS (select; stopped: play it)
  *                 F#4 A  G#4 B  A#4 C  C#5 D  (the pattern: queued to the bar; hold one and press another: copy)
- *   a step held: on the voice's SOUND / OUT pages the knobs lock that step's values; on SEQ, K1 RATCHET, K2 CONDITION;
+ *   a step held: on the voice's SOUND / OUT pages the knobs lock that step's values (the bass's TUNE: its note); on SEQ,
+ *          K1 RATCHET, K2 CONDITION, K3 SLIDE (the bass);
  *          + REC: the step's locks, ratchet and condition cleared
  *   PLAY   start / stop      REC  record the knobs of SOUND / OUT into the steps as they pass (SEL + REC: clear the
  *          track's locks)    HOME  the voice's first page (SEL + HOME: the next kit)   EDIT  its next page
@@ -60,7 +62,7 @@ __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
  * amount, the master drive, the LFO's shape + 1, rate, and one knob per voice it moves (knob + 1, depth) */
 #define NKIT 16u
 #define NUKIT 8u                                /* the user kits (blobs 0-7) */
-typedef struct { const char *name; uint8_t v[NTRK][11]; uint8_t dtime, dret, drange; uint8_t dfb, ddepth, camt, mdrive, lshape, lrate; uint8_t lk[NTRK][2]; } kit_t;
+typedef struct { const char *name; uint8_t v[NDRUM][11]; uint8_t dtime, dret, drange; uint8_t dfb, ddepth, camt, mdrive, lshape, lrate; uint8_t lk[NDRUM][2]; } kit_t;
 static const kit_t KITS[NKIT] = {
     {"STORM",  {{40, 52, 70, 30, 127, 40, 0, 120, 0, 1, VCF_LP}, {70, 46, 60, 80, 110, 20, 30, 104, 2, 0, VCF_LP},
                 {60, 46, 60, 70, 127, 30, 20, 104, 0, 0, VCF_LP}, {64, 50, 40, 60, 40, 10, 10, 96, 1, 0, VCF_HP}}, 70, 70, 1},
@@ -103,14 +105,38 @@ static const kit_t KITS[NKIT] = {
                 {60, 40, 70, 100, 127, 80, 20, 96, 0, 0, VCF_LP}, {70, 34, 80, 100, 90, 70, 20, 86, 0, 1, VCF_BP}}, 40, 50, 0,
                 30, 0, 90, 45, LS_DDSAW + 1, 60, {{0, 0}, {0, 0}, {0, 0}, {5, 100}}},
 };
-static uint8_t kit_cur, kit_prev_vp[NTRK][NVP], kit_prev_ok;
+/* the bass's sounds (SEL + HOME with BS selected): its voice (DECAY BRIGHT LASER, CUTOFF DRIVE SEND LEVEL, ALGO MODE
+ * VCF; the note stays) and all its own settings (BV_ order) */
+typedef struct { const char *name; uint8_t v[10]; uint8_t b[NBV]; } bpre_t;
+#define NBPRE 8u
+static const bpre_t BPRE[NBPRE] = {
+    {"LASER",   {70, 50, 20, 110, 30, 0, 104, 0, 0, VCF_LP}, {100, 0, 64, 30,  110, 40, 80, 0,  0, 64, 64, PH_RESET,  0, 45, 104, 114,  40, 74, 64, 30}},
+    {"ACID",    {60, 40, 0, 60, 60, 10, 100, 0, 0, VCF_LP},  {90, 0, 64, 20,  0, 30, 40, 0,  0, 64, 64, PH_RESET,  0, 35, 124, 64,  30, 104, 100, 100}},
+    {"SUB",     {90, 30, 0, 127, 10, 0, 110, 2, 1, VCF_LP},  {60, 0, 64, 90,  0, 30, 40, 0,  0, 64, 64, PH_RESET,  0, 30, 84, 64,  40, 64, 40, 20}},
+    {"FORMANT", {80, 70, 40, 120, 20, 20, 100, 2, 2, VCF_LP}, {110, 40, 64, 20,  90, 20, 60, 1,  0, 64, 64, PH_FREE,  10, 60, 84, 94,  40, 64, 64, 30}},
+    {"METAL",   {60, 80, 60, 127, 30, 30, 96, 1, 0, VCF_LP},  {120, 10, 90, 0,  60, 50, 50, 0,  2, 84, 64, PH_RESET,  0, 40, 94, 84,  40, 64, 64, 20}},
+    {"ZAP",     {40, 90, 0, 127, 20, 20, 100, 2, 0, VCF_LP},  {127, 0, 64, 40,  127, 100, 127, 0,  0, 64, 64, PH_RESET,  0, 25, 84, 127,  20, 64, 80, 10}},
+    {"DRONE",   {127, 60, 64, 90, 20, 40, 92, 0, 1, VCF_LP}, {110, 60, 70, 30,  80, 20, 40, 1,  0, 64, 64, PH_RANDOM,  0, 60, 64, 64,  60, 64, 64, 40}},
+    {"GROWL",   {70, 60, 50, 100, 80, 0, 100, 1, 1, VCF_LP}, {100, 30, 64, 30,  90, 50, 60, 0,  1, 72, 40, PH_RESET,  0, 40, 114, 34,  40, 84, 80, 60}},
+};
+static uint8_t bpre_cur = NBPRE - 1u;           /* (the first SEL + HOME: LASER) */
+static void bass_preset(uint32_t i)
+{
+    const bpre_t *b = &BPRE[i % NBPRE];
+    uint32_t k;
+    for (k = 0; k < 10u; k++) P.vp[TRK_BASS][1u + k] = b->v[k];
+    for (k = 0; k < NBV; k++) P.bv[k] = b->b[k];
+    for (k = 0; k < NKNOB; k++) P.ldep[TRK_BASS][k] = LDEP_0;
+}
+
+static uint8_t kit_cur, kit_prev_vp[NDRUM][NVP], kit_prev_ok;   /* (the kits are the drums': the bass stays) */
 static uint8_t rnd_prev_ok;                     /* 1: SEL + GLO swaps back a RANDOM ALL (the last thing done) */
 
 static void kit_apply(project_t *p, uint32_t k)
 {
     const kit_t *K = &KITS[k % NKIT];
     uint32_t t, i;
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NDRUM; t++) {
         for (i = 0; i < 11u; i++) p->vp[t][i] = K->v[t][i];
         for (i = 0; i < NKNOB; i++) p->ldep[t][i] = LDEP_0;
     }
@@ -118,25 +144,75 @@ static void kit_apply(project_t *p, uint32_t k)
     if (K->lshape) {                            /* a full preset: the master section and the LFO too */
         p->fx[FX_DFB] = K->dfb; p->fx[FX_DDEPTH] = K->ddepth; p->fx[FX_CAMT] = K->camt; p->fx[FX_MDRIVE] = K->mdrive;
         p->fx[FX_LSHAPE] = (uint8_t)(K->lshape - 1u); p->fx[FX_LRATE] = K->lrate; p->fx[FX_LSYNC] = 1; p->fx[FX_LLEVEL] = 100;
-        for (t = 0; t < NTRK; t++) if (K->lk[t][0]) p->ldep[t][K->lk[t][0] - 1u] = K->lk[t][1];
+        for (t = 0; t < NDRUM; t++) if (K->lk[t][0]) p->ldep[t][K->lk[t][0] - 1u] = K->lk[t][1];
     }
+}
+
+/* the bass's own settings, and its voice, as a new project has them */
+static void bass_default(project_t *p)
+{
+    static const uint8_t BV0[NBV] = {90, 0, 64, 40,  90, 30, 40, 0,  0, 64, 64, PH_RESET,  0, 50, 104, 94,  40, 84, 64, 50};
+    static const uint8_t VP0[11] = {33, 60, 60, 30, 90, 30, 0, 104, 0, 0, VCF_LP};
+    uint32_t i;
+    for (i = 0; i < NBV; i++) p->bv[i] = BV0[i];
+    for (i = 0; i < NVP; i++) p->vp[TRK_BASS][i] = i < 11u ? VP0[i] : 0u;
+    for (i = 0; i < NKNOB; i++) p->ldep[TRK_BASS][i] = LDEP_0;
+    p->len[TRK_BASS] = 16; p->clk[TRK_BASS] = CLK_X1;
+}
+/* a project saved before the bass (four tracks): the same, and the bass silent (no steps) */
+static void proj_from4(project_t *d, const project4_t *s, int has_bit)
+{
+    uint32_t a, t;
+    for (a = 0; a < sizeof *d; a++) ((uint8_t *)d)[a] = 0;
+    for (a = 0; a < NPAT; a++) {
+        memset(d->pat[a].lock, NOLOCK, sizeof d->pat[a].lock);
+        for (t = 0; t < NTRK4; t++) {
+            memcpy(d->pat[a].step[t], s->pat[a].step[t], NSTEP);
+            memcpy(d->pat[a].xstep[t], s->pat[a].xstep[t], NSTEP);
+            memcpy(d->pat[a].lock[t], s->pat[a].lock[t], sizeof s->pat[a].lock[t]);
+        }
+    }
+    memcpy(d->start, s->start, NTRK4); memcpy(d->len, s->len, NTRK4); memcpy(d->clk, s->clk, NTRK4);
+    memcpy(d->dir, s->dir, NTRK4); memcpy(d->shuf, s->shuf, NTRK4); memcpy(d->groove, s->groove, NTRK4);
+    d->bpm = s->bpm; d->chain = s->chain; d->glide = s->glide;
+    d->mute = s->mute; d->solo = s->solo;
+    memcpy(d->vp, s->vp, sizeof s->vp); memcpy(d->ldep, s->ldep, sizeof s->ldep);
+    memcpy(d->fx, s->fx, NFX);
+    if (has_bit) memcpy(d->bx, s->bx, NBX); else bx_default(d->bx);
+    bass_default(d);
+    d->magic = PROJ_MAGIC;
 }
 
 static void proj_default(project_t *p, uint32_t slot)
 {
     /* the demo (A1..A4): four to the floor, broken, rolling, sparse. x on, X accent; r a ratchet x3, h every other pass */
-    static const char *const PAT[4][NTRK] = {
+    static const char *const PAT[4][NDRUM] = {
         {"X...x...X...x...", "..x...x...x..x.x", "....X.......X...", "x.x.X.x.x.x.X.xx"},
         {"X.....x...X..x..", "...x.....x....x.", "....X..x....X...", "xxXxxxXxxxXxxxXx"},
         {"X...x...X...x.x.", "x..x..x..h..x..x", "....X...x...X..r", "..X...X...X...X."},
         {"X.........x.....", "........x.......", "........X.......", "x...x...x...x..."},
+    };
+    /* the bass's line in each: x on, X accent, s slide, S accent + slide; its notes (MIDI) */
+    static const char *const BPAT[4] = {"..x...x...x...xs", "x..x..x...X..x..", "xxsxXxsxxXxsxxXs", "X.......x......."};
+    static const uint8_t BNOTE[4][16] = {
+        {0, 0, 33, 0, 0, 0, 33, 0, 0, 0, 33, 0, 0, 0, 45, 43},
+        {33, 0, 0, 36, 0, 0, 31, 0, 0, 0, 33, 0, 0, 40, 0, 0},
+        {33, 33, 45, 33, 36, 33, 43, 33, 33, 45, 33, 40, 33, 33, 48, 45},
+        {28, 0, 0, 0, 0, 0, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0},
     };
     static const uint8_t FX0[NFX] = {70, 50, 1, 0,  20, 10, 70, 0,  80, 50, 60, 30,  0, 110, 0, 0,  LS_SINE, 64, 1, 0};
     uint32_t a, t, s;
     for (a = 0; a < sizeof *p; a++) ((uint8_t *)p)[a] = 0;
     for (a = 0; a < NPAT; a++) memset(p->pat[a].lock, NOLOCK, sizeof p->pat[a].lock);
     for (a = 0; a < 4u; a++)
-        for (t = 0; t < NTRK; t++)
+        for (s = 0; s < NSTEP; s++) {
+            char c = BPAT[a][s];
+            if (c == '.') continue;
+            p->pat[a].step[TRK_BASS][s] = (uint8_t)(ST_ON | (c == 'X' || c == 'S' ? ST_ACC : 0u) | (c == 's' || c == 'S' ? ST_SLIDE : 0u));
+            p->pat[a].lock[TRK_BASS][s][VP_TUNE] = BNOTE[a][s];
+        }
+    for (a = 0; a < 4u; a++)
+        for (t = 0; t < NDRUM; t++)
             for (s = 0; s < NSTEP; s++) {
                 char c = PAT[a][t][s];
                 p->pat[a].step[t][s] = (uint8_t)(c == 'x' || c == 'r' || c == 'h' ? ST_ON : c == 'X' ? (ST_ON | ST_ACC) : 0u);
@@ -145,10 +221,11 @@ static void proj_default(project_t *p, uint32_t slot)
     for (t = 0; t < NTRK; t++) { p->len[t] = 16; p->clk[t] = CLK_X1; }
     for (a = 0; a < NFX; a++) p->fx[a] = FX0[a];
     kit_apply(p, slot);
+    bass_default(p);
     p->bpm = 128;
     p->chain = 1;
+    bx_default(p->bx);
     p->magic = PROJ_MAGIC;
-    bx_default(p->bx); p->magic2 = BX_MAGIC;
 }
 
 static struct { uint8_t slot, ch, out, sync; uint32_t magic; } set;
@@ -156,10 +233,10 @@ static struct { uint8_t slot, ch, out, sync; uint32_t magic; } set;
 
 /* ======================================================================== the parameters on the screen */
 enum { F_NUM, F_DECAY, F_HZ, F_LIST, F_PCT, F_PLAIN, F_OMNI, F_DTIME, F_RAT, F_LRATE, F_BIP, F_CHAIN, F_STEP, F_KIT,
-       F_BITS, F_SHIFT, F_SEMI, F_NOTE, F_SPEED, F_HZ0, F_HZ127 };
+       F_BITS, F_SHIFT, F_SEMI, F_NOTE, F_SPEED, F_HZ0, F_HZ127, F_PARTS, F_MASK, F_CYC, F_BIP64 };
 typedef struct { uint8_t *p; const char *name; int32_t min, max; uint8_t fmt; const char *const *list; } pval_t;
 
-static const char *const TRK_NAME[NTRK] = {"V1", "V2", "V3", "V4"};
+static const char *const TRK_NAME[NTRK] = {"V1", "V2", "V3", "V4", "BS"};
 
 static const char *const L_VCF[] = {"LP", "BP", "HP"};
 static const char *const L_ALGO_N[] = {"1", "2", "3"};
@@ -175,6 +252,8 @@ static const char *const L_LSHAPE[NLS] = {"SINE", "RAMP", "TRI", "PULSE", "DDSAW
 static const char *const L_KNOB[NKNOB] = {"TUNE", "DECAY", "P1", "P2", "CUTOFF", "DRIVE", "SEND", "LEVEL"};
 static const char *const L_LSYNC[] = {"FREE", "SYNC"};
 static const char *const L_OFFON[] = {"OFF", "ON"};
+static const char *const L_LINLOG[] = {"LIN", "LOG"};
+static const char *const L_PHASE[] = {"RESET", "FREE", "RANDOM"};
 static const char *const L_BMOD[NBM] = {"OFF", "RATE", "SHIFT", "SPREAD", "THRESH", "PRE LP", "POST LP", "MIX", "ACTIVE"};
 #define NFXPG 11u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD */
 #define PG_BIT 5u
@@ -184,7 +263,8 @@ static uint8_t sel_trk, edit_pat, section, page[4], rec_on, rec_before, lfo_tgt,
 static int8_t held_step = -1;                   /* a white key held: the knobs edit that step */
 enum { SEC_VOICE, SEC_FX, SEC_SEQ, SEC_GLO };
 static const uint8_t NPAGES[4] = {4, NFXPG, 3, 2};
-static const char *const VOICE_PG[4] = {"SOUND", "OUT", "SWITCH", "LFO"};
+#define NBPG 9u                                 /* the bass: the four pages of every voice, and five of its own */
+static const char *const VOICE_PG[NBPG] = {"SOUND", "OUT", "SWITCH", "LFO", "PART", "SPECT", "GROUP", "MOD", "GLIDE"};
 static uint32_t cpu_pct;
 static uint8_t step_tmp;                        /* (the held step's lock as the knob found it: NOLOCK, none) */
 
@@ -194,8 +274,10 @@ static pval_t pv(uint8_t *p, const char *name, int32_t min, int32_t max, uint8_t
     v.p = p; v.name = name; v.min = min; v.max = max; v.fmt = fmt; v.list = list;
     return v;
 }
-static int voice_knob_page(void) { return section == SEC_VOICE && page[SEC_VOICE] % 4u <= 1u; }
-static uint32_t knob_vp(uint32_t k) { return page[SEC_VOICE] % 4u == 0u ? k : 4u + k; }   /* (voice_knob_page) */
+static uint32_t npages(uint32_t sec) { return sec == SEC_VOICE && sel_trk == TRK_BASS ? NBPG : NPAGES[sec]; }
+static uint32_t vpage(void) { return page[SEC_VOICE] % npages(SEC_VOICE); }   /* the voice's page (0..3; the bass 0..8) */
+static int voice_knob_page(void) { return section == SEC_VOICE && vpage() <= 1u; }
+static uint32_t knob_vp(uint32_t k) { return vpage() == 0u ? k : 4u + k; }   /* (voice_knob_page) */
 
 static pval_t knob(uint32_t k)
 {
@@ -203,9 +285,31 @@ static pval_t knob(uint32_t k)
     uint32_t e = engine_of(sel_trk, q);
     switch (section) {
     case SEC_VOICE:
-        switch (page[SEC_VOICE] % 4u) {
+        if (sel_trk == TRK_BASS && vpage() >= 4u) {   /* the bass's own pages */
+            static const uint8_t I[5][4] = {{BV_PARTS, BV_BEAT, BV_DISP, BV_SUB}, {BV_PFAMT, BV_PFCYC, BV_PFPEAK, BV_PFLOG},
+                                            {BV_MASK, BV_SHIFT, BV_BAL, BV_PHASE}, {BV_MATK, BV_MDEC, BV_M2BRT, BV_M2PF},
+                                            {BV_GLIDE, BV_M2CUT, BV_ACC, BV_RES}};
+            static const char *const N[5][4] = {{"PARTS", "BEAT", "DISP", "SUB"}, {"AMOUNT", "CYCLES", "PEAK", "MODE"},
+                                                {"MASK", "SHIFT", "BAL", "PHASE"}, {"ATTACK", "DECAY", ">BRITE", ">LASER"},
+                                                {"GLIDE", ">CUT", "ACCENT", "RESO"}};
+            uint32_t g = vpage() - 4u, i = I[g][k];
+            uint8_t *x = &P.bv[i];
+            if (i == BV_PARTS) return pv(x, N[g][k], 0, 127, F_PARTS, 0);
+            if (i == BV_PFLOG) return pv(x, N[g][k], 0, 1, F_LIST, L_LINLOG);
+            if (i == BV_PHASE) return pv(x, N[g][k], 0, 2, F_LIST, L_PHASE);
+            if (i == BV_MASK) return pv(x, N[g][k], 0, 7, F_MASK, 0);
+            if (i == BV_PFCYC) return pv(x, N[g][k], 0, 127, F_CYC, 0);
+            if (i == BV_MDEC) return pv(x, N[g][k], 0, 127, F_DECAY, 0);
+            if (i == BV_DISP || i == BV_SHIFT || i == BV_M2BRT || i == BV_M2PF || i == BV_M2CUT) {
+                if (!*x) *x = 64;
+                return pv(x, N[g][k], 1, 127, F_BIP64, 0);
+            }
+            return pv(x, N[g][k], 0, 127, F_NUM, 0);
+        }
+        switch (vpage() % 4u) {
         case 0: {
             const char *n = k == 0 ? "TUNE" : k == 1 ? "DECAY" : P_NAME[e][k - 2u];
+            if (k == 0 && sel_trk == TRK_BASS) return pv(&q[0], "NOTE", 24, 72, F_NOTE, 0);   /* (a step's: its note) */
             return pv(&q[k], n, 0, 127, k == 1 ? F_DECAY : F_NUM, 0);
         }
         case 1: {
@@ -216,6 +320,7 @@ static pval_t knob(uint32_t k)
             if (k == 0) return pv(&q[VP_ALGO], "ALGO", 0, 2, F_LIST, L_ALGO_N);
             if (k == 1) return pv(&q[VP_MODE], "MODE", 0, 2, F_LIST, L_ALGO_N);
             if (k == 2) return pv(&q[VP_VCF], "VCF", 0, 2, F_LIST, L_VCF);
+            if (sel_trk == TRK_BASS) return pv(&P.bv[BV_RES], "RESO", 0, 127, F_NUM, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
         default:
             if (k == 0) return pv(&lfo_tgt, "LFO>", 0, NKNOB - 1, F_LIST, L_KNOB);
@@ -324,6 +429,11 @@ static pval_t step_knob(uint32_t k, uint32_t s)
         uint8_t x = P.pat[edit_pat].xstep[sel_trk][s];
         if (k == 0) { rat = (uint8_t)X_RAT(x); return pv(&rat, "RATCHT", 0, 4, F_RAT, 0); }
         if (k == 1) { cond = (uint8_t)(X_COND(x) % NCOND); return pv(&cond, "COND", 0, NCOND - 1, F_LIST, L_COND); }
+        if (k == 2 && sel_trk == TRK_BASS) {
+            static uint8_t sl;
+            sl = (uint8_t)((P.pat[edit_pat].step[sel_trk][s] & ST_SLIDE) != 0u);
+            return pv(&sl, "SLIDE", 0, 1, F_LIST, L_OFFON);
+        }
     }
     return pv(0, "", 0, 0, F_NUM, 0);
 }
@@ -361,6 +471,10 @@ static void fmt_val(const pval_t *v, char *d)
         if ((v->fmt == F_HZ0 && !x) || (v->fmt == F_HZ127 && x >= 127u)) { put_s(d, "OFF"); break; }
         { uint32_t hz = SVF_HZ[x & 127u]; if (hz >= 1000u) { d = put_u(d, hz / 1000u); *d++ = '.'; put_s(put_u(d, hz / 100u % 10u), "k"); } else put_u(d, hz); }
         break;
+    case F_PARTS: put_u(d, 4u + x * 28u / 127u); break;
+    case F_MASK: if (!x) put_s(d, "OFF"); else put_u(put_s(d, "1/"), x + 1u); break;
+    case F_CYC: { uint32_t c = 256u + x * 15u * 256u / 127u; d = put_u(d, c >> 8); *d++ = '.'; put_u(d, (c & 255u) * 10u / 256u); break; }
+    case F_BIP64: if (x == 64u) put_s(d, "0"); else { *d++ = x > 64u ? '+' : '-'; put_u(d, x > 64u ? x - 64u : 64u - x); } break;
     case F_KIT: if (x < NKIT) put_s(d, KITS[x].name); else put_u(put_s(d, "USER "), x - NKIT + 1u); break;
     case F_LRATE:
         if (P.fx[FX_LSYNC]) put_s(d, L_LLEN[x * 7u / 128u]);
@@ -468,16 +582,16 @@ static void meter(int32_t x, int32_t y, uint32_t n, int32_t peak, int vert)
     }
 }
 #define GRID_Y 128                              /* the grid sits in the same place in every view */
-#define GRID_H 8
-#define GRID_P 11
-static int step_locked(uint32_t p, uint32_t t, uint32_t s)
+#define GRID_H 7                                /* five rows: 128 .. 171 */
+#define GRID_P 9
+static int step_locked(uint32_t p, uint32_t t, uint32_t s)   /* (the bass's note isn't a lock to show: every step has one) */
 {
     uint32_t i;
-    for (i = 0; i < NKNOB; i++) if (P.pat[p].lock[t][s][i] != NOLOCK) return 1;
+    for (i = t == TRK_BASS ? 1u : 0u; i < NKNOB; i++) if (P.pat[p].lock[t][s][i] != NOLOCK) return 1;
     return 0;
 }
-/* the grid: four rows of 16 LEDs (orange; red: accent; white: playing now; amber: the held step); notches: ratchet,
- * a dot: a condition, a corner: locks; outside the loop: off */
+/* the grid: five rows of 16 LEDs (orange; red: accent; white: playing now; amber: the held step); notches: ratchet,
+ * a dot: a condition, a corner: locks; outside the loop: off. The bass: a line from a step into the next: a slide */
 static void grid(int32_t y0, int32_t h, int32_t pitch)
 {
     uint32_t t, s, r;
@@ -500,6 +614,7 @@ static void grid(int32_t y0, int32_t h, int32_t pitch)
             for (r = 0; r < X_RAT(x); r++) cv_rect(xx + 1 + (int32_t)r * 2, y + h - 2, 1, 2, C_BLACK);
             if (X_COND(x)) cv_rect(xx + 4, y + h / 2 - 1, 3, 2, C_BLACK);
             if (step_locked(edit_pat, t, s)) cv_rect(xx + 8, y, 3, 3, I_AMBER);
+            if (st & ST_SLIDE) cv_rect(xx - 3, y + h / 2, 4, 1, I_WHITE);   /* (slides in from the step before) */
         }
     }
 }
@@ -572,7 +687,13 @@ static void voice_line(int32_t y, const char *right)
         d = put_s(a, "STEP "); d = put_u(d, (uint32_t)held_step + 1u);
         if (X_RAT(xs)) { d = put_s(d, " x"); d = put_u(d, X_RAT(xs) + 1u); }
         if (X_COND(xs)) { d = put_s(d, " "); d = put_s(d, L_COND[X_COND(xs) % NCOND]); }
-        if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " L");
+        if (sel_trk == TRK_BASS) {              /* the bass: the step's note (and a slide) */
+            static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            uint8_t n = P.pat[edit_pat].lock[TRK_BASS][held_step][VP_TUNE];
+            if (n == NOLOCK) n = P.vp[TRK_BASS][VP_TUNE];
+            d = put_s(d, " "); d = put_s(d, NN[n % 12u]); d = put_u(d, n / 12u - 1u);
+            if (P.pat[edit_pat].step[TRK_BASS][held_step] & ST_SLIDE) put_s(d, " SL");
+        } else if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " L");
         ts(x, y, a, I_AMBER);
     } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, "/"); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); ts(x, y, a, I_WHITE); }
     if (right) ts(228 - text_w(&FONT_S, right), y, right, I_AMBER);
@@ -592,9 +713,9 @@ static void meters_row(int32_t y)
 {
     uint32_t t;
     for (t = 0; t < NTRK; t++) {
-        int32_t x = 12 + (int32_t)t * 45;
+        int32_t x = 12 + (int32_t)t * 36;
         t5(x, y + 1, TRK_NAME[t], t == sel_trk ? I_ORANGE : I_GREY);
-        meter(x + 14, y, 5, vpeak[t] * 2, 0);
+        meter(x + 14, y, 4, vpeak[t] * 2, 0);
     }
     t5(193, y + 1, "OUT", I_GREY);
     meter(213, y, 3, out_peak, 0);
@@ -602,7 +723,7 @@ static void meters_row(int32_t y)
 
 static void view_panel(void)
 {
-    uint32_t k, pg = page[SEC_VOICE] % 4u;
+    uint32_t k, pg = vpage();
     char b[24];
     if (section == SEC_GLO) {
         char *d = put_s(b, "CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
@@ -630,7 +751,7 @@ static void view_panel(void)
     grid(GRID_Y, GRID_H, GRID_P);
     loop_line(175);
     meters_row(196);
-    if (section == SEC_VOICE) t5(12, 212, page[SEC_VOICE] % 4u == 0u ? "BARS: CUT DRV SND LVL" : "BARS: TUN DEC P1 P2", I_DARK);
+    if (section == SEC_VOICE) t5(12, 212, pg == 0u ? "BARS: CUT DRV SND LVL" : "BARS: TUN DEC P1 P2", I_DARK);
 }
 
 static void view_telemetry(void)
@@ -640,16 +761,16 @@ static void view_telemetry(void)
     static const char *const SEQ_TAB[3] = {"LOOP", "FEEL", "TEMPO"};
     uint32_t t, i, w = scope_w;
     for (t = 0; t < NTRK; t++) {
-        int32_t x = 12 + (int32_t)t * 55, s = t == sel_trk;
+        int32_t x = 12 + (int32_t)t * 44, s = t == sel_trk;
         uint32_t e = engine_of(t, P.vp[t]);
-        box(x, 20, 51, 102, s ? I_ORANGE : I_DARK);
-        cv_rect(x, 20, 51, 17, s ? I_ORANGE : I_DARK);
+        box(x, 20, 42, 102, s ? I_ORANGE : I_DARK);
+        cv_rect(x, 20, 42, 17, s ? I_ORANGE : I_DARK);
         ts(x + 3, 21, TRK_NAME[t], s ? C_BLACK : I_WHITE);
-        { char a[8]; uint32_t n; const char *src = ALGO_NAME[e]; for (n = 0; n < 3u && src[n]; n++) a[n] = src[n]; a[n] = 0; t5(x + 26, 26, a, s ? C_BLACK : I_GREY); }
-        cv_rect(x + 3, 40, 45, 25, I_PANEL);
-        cv_rect(x + 3, 52, 45, 1, I_DARK);
-        for (i = 0; i < SCOPE_N - 3u; i++) {  /* the oldest on the left */
-            int32_t v = scope[t][(w + 4u + i) % SCOPE_N], hgt = v * 12 / 32767;
+        { char a[8]; uint32_t n; const char *src = ALGO_NAME[e]; for (n = 0; n < 3u && src[n]; n++) a[n] = src[n]; a[n] = 0; t5(x + 22, 26, a, s ? C_BLACK : I_GREY); }
+        cv_rect(x + 3, 40, 36, 25, I_PANEL);
+        cv_rect(x + 3, 52, 36, 1, I_DARK);
+        for (i = 0; i < 36u; i++) {             /* the oldest on the left */
+            int32_t v = scope[t][(w + 1u + (SCOPE_N - 36u) + i) % SCOPE_N], hgt = v * 12 / 32767;
             if (hgt > 12) hgt = 12;
             if (hgt < -12) hgt = -12;
             if (hgt > 0) cv_rect(x + 3 + (int32_t)i, 52 - hgt, 1, hgt, I_WHITE);
@@ -658,7 +779,7 @@ static void view_telemetry(void)
         meter(x + 4, 114, 9, vpeak[t] * 2, 1);
         for (i = 0; i < 4u; i++) {
             t5(x + 17, 68 + (int32_t)i * 13, BN[i], I_GREY);
-            hbar(x + 17, 76 + (int32_t)i * 13, 31, P.vp[t][BI[i]], s ? I_ORANGE : I_WHITE);
+            hbar(x + 17, 76 + (int32_t)i * 13, 22, P.vp[t][BI[i]], s ? I_ORANGE : I_WHITE);
         }
     }
     grid(GRID_Y, GRID_H, GRID_P);
@@ -697,20 +818,20 @@ static void view_signal(void)
     uint32_t t, pg = page[SEC_FX] % NFXPG;
     char a[24], *d;
     for (t = 0; t < NTRK; t++) {
-        int32_t y = 21 + (int32_t)t * 25, live = trk_live(t), pk = vpeak[t];
+        int32_t y = 21 + (int32_t)t * 20, live = trk_live(t), pk = vpeak[t];
         uint32_t e = engine_of(t, P.vp[t]);
         uint16_t c = live ? I_WHITE : I_GREY;
-        cv_rect(12, y, 52, 21, pk > 3000 ? col_scale(I_ORANGE, pk > 20000 ? 60u : pk > 8000 ? 40u : 22u) : I_PANEL);
-        box(12, y, 52, 21, t == sel_trk ? I_ORANGE : c);
-        ts(15, y + 3, TRK_NAME[t], t == sel_trk ? I_ORANGE : c);
-        { char n[8]; uint32_t i; const char *src = ALGO_NAME[e]; for (i = 0; i < 4u && src[i]; i++) n[i] = src[i]; n[i] = 0; t5(37, y + 8, n, I_GREY); }
-        cv_rect(64, y + 10, 4, 1, c);
-        box(68, y + 4, 17, 13, I_GREY);
-        t5(70, y + 7, L_VCF[P.vp[t][VP_VCF] % 3u], I_GREY);
-        cv_rect(85, y + 10, 15, 1, c);
-        if (P.vp[t][VP_SEND]) cv_rect(92, y + 10, 1, 1, I_AMBER);
+        cv_rect(12, y, 52, 18, pk > 3000 ? col_scale(I_ORANGE, pk > 20000 ? 60u : pk > 8000 ? 40u : 22u) : I_PANEL);
+        box(12, y, 52, 18, t == sel_trk ? I_ORANGE : c);
+        ts(15, y + 1, TRK_NAME[t], t == sel_trk ? I_ORANGE : c);
+        { char n[8]; uint32_t i; const char *src = ALGO_NAME[e]; for (i = 0; i < 4u && src[i]; i++) n[i] = src[i]; n[i] = 0; t5(37, y + 6, n, I_GREY); }
+        cv_rect(64, y + 9, 4, 1, c);
+        box(68, y + 3, 17, 13, I_GREY);
+        t5(70, y + 6, L_VCF[P.vp[t][VP_VCF] % 3u], I_GREY);
+        cv_rect(85, y + 9, 15, 1, c);
+        if (P.vp[t][VP_SEND]) cv_rect(92, y + 9, 1, 1, I_AMBER);
     }
-    cv_rect(100, 31, 1, 76, I_WHITE);                   /* the bus (and the delay's return) */
+    cv_rect(100, 30, 1, 81, I_WHITE);                   /* the bus (and the delay's return) */
     cv_rect(92, 31, 1, 90, I_DARK);                     /* the send */
     cv_rect(92, 120, 18, 1, I_DARK);
     cv_rect(100, 35, 10, 1, I_WHITE);
@@ -776,14 +897,15 @@ static uint32_t screen_sig(void)
     for (k = 0; k < 4u; k++) { pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k); h = h * 33u + (v.p ? *v.p : 0u); }
     for (i = 0; i < NFX; i++) h = h * 33u + P.fx[i];
     for (i = 0; i < NBX; i++) h = h * 33u + P.bx[i];
+    for (i = 0; i < NBV; i++) h = h * 33u + P.bv[i];
     return h;
 }
 
 /* ======================================================================== the keys */
 #define NKEY 27u
 static const int8_t KEY_STEP[NKEY] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
-enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_A = 13, BK_B = 15, BK_C = 17, BK_D = 20, BK_BANK = 22 };
-static int8_t black_trk(uint32_t k) { return k == BK_V1 ? 0 : k == BK_V2 ? 1 : k == BK_V3 ? 2 : k == BK_V4 ? 3 : -1; }
+enum { BK_V1 = 1, BK_V2 = 3, BK_V3 = 5, BK_V4 = 8, BK_BS = 10, BK_A = 13, BK_B = 15, BK_C = 17, BK_D = 20, BK_BANK = 22 };
+static int8_t black_trk(uint32_t k) { return k == BK_V1 ? 0 : k == BK_V2 ? 1 : k == BK_V3 ? 2 : k == BK_V4 ? 3 : k == BK_BS ? (int8_t)TRK_BASS : -1; }
 static int8_t black_pat(uint32_t k)            /* the pattern keys: 1..4 of the bank */
 {
     int i = k == BK_A ? 0 : k == BK_B ? 1 : k == BK_C ? 2 : k == BK_D ? 3 : -1;
@@ -855,7 +977,7 @@ static void select_pattern(uint32_t p)
 
 /* live recording (REC, playing): a voice key or a MIDI note puts a hit on the nearest step of its track, in the
  * pattern playing. Late in a step it goes on the next one (forward tracks), which then doesn't play it twice. */
-static void live_rec(uint32_t t, uint32_t vel)
+static void live_rec(uint32_t t, uint32_t vel, uint32_t note)
 {
     trk_t *k = &S.t[t];
     uint32_t len = P.len[t] ? P.len[t] : 16u, s = k->pos;
@@ -864,6 +986,7 @@ static void live_rec(uint32_t t, uint32_t vel)
         k->skip = 1;
     }
     P.pat[cur_pat % NPAT].step[t][s] = (uint8_t)(ST_ON | (vel >= 110u ? ST_ACC : 0u));
+    if (t == TRK_BASS && note) P.pat[cur_pat % NPAT].lock[t][s][VP_TUNE] = (uint8_t)note;   /* (the bass: the note played) */
 }
 
 /* ARP: tap tempo (the average of the last taps, a new count after 2 s) */
@@ -880,32 +1003,38 @@ static void tap_tempo(void)
     put_u(put_s(m, "TAP "), P.bpm); say(m);
 }
 
-/* the KIT page: SAVE keeps the four voices (and the master section) as a user kit; SEL + SAVE loads the kit chosen */
+/* the KIT page: SAVE keeps the five voices (the master section, the bass's settings) as a user kit; SEL + SAVE loads the
+ * kit chosen (one saved before the bass: the four drums and the master section, the bass as it is) */
 static void kit_save(void)
 {
     static ukit_t u;
     char m[24];
     if (kit_sel < NKIT) { say("PICK A USER KIT"); return; }
     memcpy(u.vp, P.vp, sizeof u.vp); memcpy(u.ldep, P.ldep, sizeof u.ldep); memcpy(u.fx, P.fx, sizeof u.fx);
-    u.magic = KIT_MAGIC;
+    memcpy(u.bv, P.bv, sizeof u.bv);
+    u.magic = KIT_MAGIC5;
     if (blob_save(kit_sel - NKIT, &u, sizeof u)) say("SAVE FAILED");
     else { put_u(put_s(m, "SAVED USER "), kit_sel - NKIT + 1u); say(m); }
 }
 static void kit_load(void)
 {
-    static ukit_t u;
+    static union { ukit_t u; ukit4_t u4; } b;
     char m[24];
     memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1; rnd_prev_ok = 0;
     if (kit_sel < NKIT) { kit_apply(&P, kit_sel); kit_cur = kit_sel; put_s(put_s(m, "KIT "), KITS[kit_sel].name); say(m); return; }
-    if (blob_load(kit_sel - NKIT, &u, sizeof u) || u.magic != KIT_MAGIC) { say("EMPTY KIT"); return; }
-    memcpy(P.vp, u.vp, sizeof u.vp); memcpy(P.ldep, u.ldep, sizeof u.ldep); memcpy(P.fx, u.fx, sizeof u.fx);
+    if (blob_load(kit_sel - NKIT, &b.u, sizeof b.u) == 0 && b.u.magic == KIT_MAGIC5) {
+        memcpy(P.vp, b.u.vp, sizeof b.u.vp); memcpy(P.ldep, b.u.ldep, sizeof b.u.ldep); memcpy(P.fx, b.u.fx, sizeof b.u.fx);
+        memcpy(P.bv, b.u.bv, sizeof b.u.bv);
+    } else if (blob_load(kit_sel - NKIT, &b.u4, sizeof b.u4) == 0 && b.u4.magic == KIT_MAGIC) {
+        memcpy(P.vp, b.u4.vp, sizeof b.u4.vp); memcpy(P.ldep, b.u4.ldep, sizeof b.u4.ldep); memcpy(P.fx, b.u4.fx, sizeof b.u4.fx);
+    } else { say("EMPTY KIT"); return; }
     put_u(put_s(m, "LOADED USER "), kit_sel - NKIT + 1u); say(m);
 }
 
 /* SEL + ARP: RANDOM ALL. Every voice (algorithm, mode, filter, the eight knobs, an LFO target), the whole master
  * section and the LFO, each track's feel and loop, and a new pattern in the one being edited, in ranges that stay
  * drum-like (V1 low, V3 snappy, V4 high, few drones). SEL + GLO right after swaps back to what was there. */
-typedef struct { uint8_t vp[NTRK][NVP], ldep[NTRK][NKNOB], fx[NFX], bx[NBX]; uint8_t start[NTRK], len[NTRK], clk[NTRK], dir[NTRK], shuf[NTRK], groove[NTRK]; pattern_t pat; uint8_t which; } snap_t;
+typedef struct { uint8_t vp[NTRK][NVP], ldep[NTRK][NKNOB], fx[NFX], bx[NBX], bv[NBV]; uint8_t start[NTRK], len[NTRK], clk[NTRK], dir[NTRK], shuf[NTRK], groove[NTRK]; pattern_t pat; uint8_t which; } snap_t;
 static snap_t rnd_prev;
 static uint32_t r_state = 0x9E3779B9u;
 static uint32_t r_next(void) { r_state ^= r_state << 13; r_state ^= r_state >> 17; r_state ^= r_state << 5; return r_state; }
@@ -914,6 +1043,7 @@ static int chance(uint32_t pct) { return r_next() % 100u < pct; }
 static void snap_take(snap_t *z)
 {
     memcpy(z->vp, P.vp, sizeof z->vp); memcpy(z->ldep, P.ldep, sizeof z->ldep); memcpy(z->fx, P.fx, sizeof z->fx); memcpy(z->bx, P.bx, sizeof z->bx);
+    memcpy(z->bv, P.bv, sizeof z->bv);
     memcpy(z->start, P.start, NTRK); memcpy(z->len, P.len, NTRK); memcpy(z->clk, P.clk, NTRK);
     memcpy(z->dir, P.dir, NTRK); memcpy(z->shuf, P.shuf, NTRK); memcpy(z->groove, P.groove, NTRK);
     z->pat = P.pat[edit_pat]; z->which = edit_pat;
@@ -921,18 +1051,19 @@ static void snap_take(snap_t *z)
 static void snap_put(const snap_t *z)
 {
     memcpy(P.vp, z->vp, sizeof z->vp); memcpy(P.ldep, z->ldep, sizeof z->ldep); memcpy(P.fx, z->fx, sizeof z->fx); memcpy(P.bx, z->bx, sizeof z->bx);
+    memcpy(P.bv, z->bv, sizeof z->bv);
     memcpy(P.start, z->start, NTRK); memcpy(P.len, z->len, NTRK); memcpy(P.clk, z->clk, NTRK);
     memcpy(P.dir, z->dir, NTRK); memcpy(P.shuf, z->shuf, NTRK); memcpy(P.groove, z->groove, NTRK);
     P.pat[z->which % NPAT] = z->pat;
 }
 static void random_all(void)
 {
-    static const uint8_t TUNE[NTRK][2] = {{20, 50}, {36, 90}, {44, 90}, {56, 120}};
+    static const uint8_t TUNE[NDRUM][2] = {{20, 50}, {36, 90}, {44, 90}, {56, 120}};
     pattern_t *pt = &P.pat[edit_pat];
     uint32_t t, s, k;
     r_state ^= fm1_ms * 2654435761u + 1u;
     snap_take(&rnd_prev); rnd_prev_ok = 1;
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NDRUM; t++) {
         uint8_t *q = P.vp[t];
         q[VP_ALGO] = rr(0, 2); q[VP_MODE] = rr(0, 2);
         q[VP_VCF] = t == 0u ? VCF_LP : t == 3u ? (chance(70) ? VCF_HP : VCF_BP) : (uint8_t)(chance(60) ? VCF_LP : chance(50) ? VCF_BP : VCF_HP);
@@ -953,6 +1084,28 @@ static void random_all(void)
         P.groove[t] = chance(60) ? 0 : rr(1, 4);
     }
     P.clk[0] = CLK_X1; P.dir[0] = DIR_FWD;      /* (the kick keeps the time) */
+    /* the bass: a spectrum, its bends and envelope, in ranges that stay a bass (a low root, mostly low pass) */
+    {
+        uint8_t *q = P.vp[TRK_BASS], *b = P.bv;
+        q[VP_ALGO] = rr(0, 2); q[VP_MODE] = rr(0, 2); q[VP_VCF] = chance(85) ? VCF_LP : VCF_BP;
+        q[VP_TUNE] = rr(28, 40);
+        q[VP_DECAY] = chance(12) ? 127 : rr(35, 90);
+        q[VP_P1] = rr(20, 100); q[VP_P2] = rr(0, 127);
+        q[VP_CUT] = rr(60, 127); q[VP_DRIVE] = chance(50) ? rr(0, 40) : rr(40, 90);
+        q[VP_SEND] = rr(0, 30); q[VP_LEVEL] = rr(96, 112);
+        b[BV_PARTS] = rr(50, 127); b[BV_BEAT] = chance(60) ? 0 : rr(10, 70); b[BV_DISP] = chance(60) ? 64 : rr(40, 100);
+        b[BV_SUB] = chance(50) ? 0 : rr(20, 80);
+        b[BV_PFAMT] = chance(25) ? 0 : rr(50, 127); b[BV_PFCYC] = rr(0, 100); b[BV_PFPEAK] = rr(0, 127); b[BV_PFLOG] = (uint8_t)chance(40);
+        b[BV_MASK] = chance(60) ? 0 : rr(1, 7); b[BV_SHIFT] = chance(50) ? 64 : rr(20, 108); b[BV_BAL] = chance(60) ? 64 : rr(10, 118);
+        b[BV_PHASE] = chance(70) ? PH_RESET : rr(1, 2);
+        b[BV_MATK] = chance(80) ? 0 : rr(10, 60); b[BV_MDEC] = rr(20, 80);
+        b[BV_M2BRT] = rr(64, 120); b[BV_M2PF] = chance(50) ? 64 : rr(10, 120);
+        b[BV_GLIDE] = rr(20, 70); b[BV_M2CUT] = rr(54, 110); b[BV_ACC] = rr(30, 100); b[BV_RES] = rr(10, 90);
+        for (k = 0; k < NKNOB; k++) P.ldep[TRK_BASS][k] = LDEP_0;
+        if (chance(50)) P.ldep[TRK_BASS][chance(50) ? VP_P2 : VP_P1] = (uint8_t)(chance(50) ? rr(74, 110) : rr(20, 54));
+        P.start[TRK_BASS] = 0; P.len[TRK_BASS] = chance(20) ? 8 : 16; P.clk[TRK_BASS] = CLK_X1; P.dir[TRK_BASS] = DIR_FWD;
+        P.shuf[TRK_BASS] = P.shuf[0]; P.groove[TRK_BASS] = 0;
+    }
     /* the master section and the LFO (VOLUME stays) */
     P.fx[FX_DTIME] = rr(10, 120); P.fx[FX_DFB] = rr(10, 80); P.fx[FX_DRANGE] = (uint8_t)chance(75); P.fx[FX_DTONE] = rr(0, 1);
     P.fx[FX_DRATE] = rr(0, 127); P.fx[FX_DDEPTH] = chance(50) ? rr(0, 20) : rr(20, 90); P.fx[FX_DRET] = rr(30, 100);
@@ -985,6 +1138,18 @@ static void random_all(void)
         pt->step[1][s] = (uint8_t)(chance(s & 1u ? 30 : 15) ? ST_ON | (chance(20) ? ST_ACC : 0u) : 0u);
         pt->step[2][s] = (uint8_t)((s == 4u || s == 12u) ? ST_ON | ST_ACC : chance(10) ? ST_ON : 0u);
         pt->step[3][s] = (uint8_t)(chance(s & 1u ? 55 : 80) ? ST_ON | (s % 4u == 2u && chance(60) ? ST_ACC : 0u) : 0u);
+    }
+    {   /* the bass's line: a minor pentatonic over the root, the root most of all; accents, slides */
+        static const uint8_t SC[6] = {0, 3, 5, 7, 10, 12};
+        uint32_t dens = rr(35, 70), prev = 0;
+        for (s = 0; s < NSTEP; s++) {
+            uint32_t on = chance(s % 4u == 2u ? dens + 25u : s % 4u == 0u ? dens - 10u : dens);
+            pt->step[TRK_BASS][s] = 0;
+            if (!on) { prev = 0; continue; }
+            pt->step[TRK_BASS][s] = (uint8_t)(ST_ON | (chance(20) ? ST_ACC : 0u) | (prev && chance(18) ? ST_SLIDE : 0u));
+            pt->lock[TRK_BASS][s][VP_TUNE] = (uint8_t)(P.vp[TRK_BASS][VP_TUNE] + (chance(50) ? 0u : SC[rr(0, 5)]));
+            prev = 1;
+        }
     }
     for (k = 0; k < 3u; k++) { t = chance(50) ? 3u : rr(1, 2); s = rr(0, 15); if (pt->step[t][s]) pt->xstep[t][s] = (uint8_t)(pt->xstep[t][s] | rr(1, 3)); }
     for (k = 0; k < 2u; k++) { t = rr(1, 3); s = rr(0, 15); if (pt->step[t][s]) pt->xstep[t][s] = (uint8_t)((pt->xstep[t][s] & 7u) | rr(1, NCOND - 1) << 3); }
@@ -1034,31 +1199,36 @@ static void midi_in(void)
         if (set.sync && (st == 0xFAu || st == 0xFBu)) { clk_n = 0; ext_clk = 0; ext_run = 1; ext_last = fm1_ms; play_req = 1; continue; }
         if (set.sync && st == 0xFCu) { ext_run = 0; stop_req = 1; continue; }
         if (set.ch && (st & 15u) != set.ch - 1u) continue;
-        if (ty == 0x90u && d2) {                /* notes: the voices; the velocity is the level */
+        if (ty == 0x90u && d2) {                /* notes: the voices; the velocity is the level. 48 and up: the bass */
             int t = d1 >= 36u && d1 <= 39u ? (int)d1 - 36 : d1 == 35u ? 0 : d1 == 40u ? 2 : (d1 == 42u || d1 == 44u || d1 == 46u) ? 3 : -1;
-            if (t >= 0) { trig_push((uint32_t)t, d2); if (rec_on && playing) live_rec((uint32_t)t, d2); }
-        } else if (ty == 0xB0u && d1 >= 16u && d1 < 16u + NTRK * NKNOB) {   /* CC 16..47: V1's eight knobs, V2's, ... */
+            if (d1 >= 48u) {
+                uint32_t n = d1 - 24u;              /* (two octaves down: C3 plays C1) */
+                trig_note(TRK_BASS, d2, n);
+                if (rec_on && playing) live_rec(TRK_BASS, d2, n);
+            } else if (t >= 0) { trig_push((uint32_t)t, d2); if (rec_on && playing) live_rec((uint32_t)t, d2, 0); }
+        } else if (ty == 0xB0u && d1 >= 16u && d1 < 16u + NTRK * NKNOB) {   /* CC 16..55: V1's eight knobs, V2's, ... BS's */
             P.vp[(d1 - 16u) / NKNOB][(d1 - 16u) % NKNOB] = (uint8_t)(d2 > 127u ? 127u : d2);
         }
     }
 }
 static void app_idle(void) { if (idle_ok) midi_in(); }
 
+/* a project: as saved (five tracks), or one saved before the bass (0.6 / 0.7 with BIT, 0.5 before it): those load as
+ * they were, the bass silent */
 static int proj_load(uint32_t slot)
 {
-    static project_t t;
-    if (slot_load(slot, &t, sizeof t) == 0 && t.magic == PROJ_MAGIC && t.magic2 == BX_MAGIC) { P = t; return 0; }
-    if (slot_load(slot, &t, PROJ_SIZE_V05) || t.magic != PROJ_MAGIC) return -1;   /* saved before BIT */
-    bx_default(t.bx); t.magic2 = BX_MAGIC;
-    P = t;
-    return 0;
+    static union { project_t p; project4_t p4; } t;
+    if (slot_load(slot, &t.p, sizeof t.p) == 0 && t.p.magic == PROJ_MAGIC) { P = t.p; return 0; }
+    if (slot_load(slot, &t.p4, sizeof t.p4) == 0 && t.p4.magic == PROJ4_MAGIC && t.p4.magic2 == BX_MAGIC) { proj_from4(&P, &t.p4, 1); return 0; }
+    if (slot_load(slot, &t.p4, PROJ4_SIZE_V05) == 0 && t.p4.magic == PROJ4_MAGIC) { proj_from4(&P, &t.p4, 0); return 0; }
+    return -1;
 }
 
 /* ======================================================================== the main loop */
 static void section_button(uint32_t sec, uint32_t back)
 {
     if (section == sec) {
-        uint32_t n = NPAGES[sec];
+        uint32_t n = npages(sec);
         page[sec] = (uint8_t)((page[sec] % n + (back ? n - 1u : 1u)) % n);
     }
     section = (uint8_t)sec;
@@ -1069,7 +1239,7 @@ static void encoders(void)
     int32_t e;
     uint32_t k;
     if ((e = fm1_enc_take(ENC_SELECT)) != 0) {
-        uint32_t n = NPAGES[section];
+        uint32_t n = npages(section);
         page[section] = (uint8_t)((page[section] + (uint32_t)(e > 0 ? 1 : (int32_t)n - 1)) % n);
     }
     if ((e = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* the voice's algorithm and mode: 9 in a row */
@@ -1104,15 +1274,23 @@ static void encoders(void)
             int8_t kk = step_key(s);
             if (kk >= 0) key_turned[kk] = 1;
             if (voice_knob_page()) {
+                pval_t kv = knob(k);            /* (its range: the bass's note) */
                 uint8_t *l = step_lock(s, knob_vp(k)), base = P.vp[sel_trk][knob_vp(k)];
-                int32_t x = (*l == NOLOCK ? base : *l) + e * ((e > 1 || e < -1) ? 3 : 1);
-                *l = (uint8_t)clampi(x, 0, 127);
+                int32_t x = (*l == NOLOCK ? base : *l) + e * ((e > 1 || e < -1) && kv.max - kv.min > 60 ? 3 : 1);
+                *l = (uint8_t)clampi(x, kv.min, kv.max);
                 P.pat[edit_pat].step[sel_trk][s] |= ST_ON;
+                if (sel_trk == TRK_BASS && knob_vp(k) == VP_TUNE && !playing) {   /* stopped: hear the note */
+                    BA.slide_next = 0;
+                    trig_note(TRK_BASS, 100, *l);
+                }
             } else if (section == SEC_SEQ && k < 2u) {
                 uint8_t *x = &P.pat[edit_pat].xstep[sel_trk][s];
                 if (k == 0) *x = (uint8_t)((*x & ~7u) | (uint32_t)clampi((int32_t)X_RAT(*x) + e, 0, 4));
                 else *x = (uint8_t)((*x & 7u) | (uint32_t)clampi((int32_t)(X_COND(*x) % NCOND) + e, 0, NCOND - 1) << 3);
                 P.pat[edit_pat].step[sel_trk][s] |= ST_ON;
+            } else if (section == SEC_SEQ && k == 2u && sel_trk == TRK_BASS) {   /* the bass: SLIDE into this step */
+                uint8_t *st = &P.pat[edit_pat].step[sel_trk][s];
+                *st = (uint8_t)(e > 0 ? (*st | ST_SLIDE | ST_ON) : (*st & ~ST_SLIDE));
             }
             continue;
         }
@@ -1121,13 +1299,13 @@ static void encoders(void)
         if ((e > 1 || e < -1) && v.max - v.min > 40) e *= 3;   /* fast: bigger steps */
         if (rec_on && playing && voice_knob_page()) {   /* REC: into the step playing now, as a lock */
             uint8_t *l = &P.pat[cur_pat].lock[sel_trk][ui_pos[sel_trk]][knob_vp(k)];
-            *l = (uint8_t)clampi((int32_t)(*l == NOLOCK ? *v.p : *l) + e, 0, 127);
+            *l = (uint8_t)clampi((int32_t)(*l == NOLOCK ? *v.p : *l) + e, v.min, v.max);
             V[sel_trk].lk[knob_vp(k)] = *l;     /* (heard now) */
             continue;
         }
-        if ((fm1_in.buttons >> BTN_SEL & 1u) && section == SEC_VOICE && page[SEC_VOICE] % 4u <= 2u) {
-            uint32_t t, idx = (uint32_t)(v.p - P.vp[sel_trk]);   /* SEL + a knob: the same knob of every voice, by as much */
-            for (t = 0; t < NTRK; t++) P.vp[t][idx] = (uint8_t)clampi((int32_t)P.vp[t][idx] + e, v.min, v.max);
+        if ((fm1_in.buttons >> BTN_SEL & 1u) && section == SEC_VOICE && sel_trk < NDRUM && vpage() <= 2u) {
+            uint32_t t, idx = (uint32_t)(v.p - P.vp[sel_trk]);   /* SEL + a knob: the same knob of every drum voice, by as much */
+            for (t = 0; t < NDRUM; t++) P.vp[t][idx] = (uint8_t)clampi((int32_t)P.vp[t][idx] + e, v.min, v.max);
             say("ALL VOICES");
             continue;
         }
@@ -1165,7 +1343,7 @@ static void app_main(void)
                     sel_trk = (uint8_t)black_trk(k);
                     held_step = -1;
                     if (!playing) trig_push(sel_trk, 100);   /* stopped: hear it */
-                    else if (rec_on) { trig_push(sel_trk, 100); live_rec(sel_trk, 100); }   /* REC: play it into the track */
+                    else if (rec_on) { trig_push(sel_trk, 100); live_rec(sel_trk, 100, 0); }   /* REC: play it into the track */
                 } else if (black_pat(k) >= 0) select_pattern((uint32_t)black_pat(k));
                 else if (k == BK_BANK) { char m[12]; bank = (uint8_t)((bank + 1u) % NBANK); m[0] = 'B'; m[1] = 'A'; m[2] = 'N'; m[3] = 'K'; m[4] = ' '; m[5] = (char)('A' + bank); m[6] = 0; say(m); }
             }
@@ -1186,7 +1364,13 @@ static void app_main(void)
         }
         if (b & (1u << BTN_ARP)) { if (back) random_all(); else tap_tempo(); }
         if (b & (1u << BTN_HOME)) {
-            if (back) {                         /* SEL + HOME: the next kit (the voices before kept for SEL + GLO) */
+            if (back && sel_trk == TRK_BASS) {  /* SEL + HOME, the bass selected: its next sound */
+                char m[24];
+                bpre_cur = (uint8_t)((bpre_cur + 1u) % NBPRE);
+                bass_preset(bpre_cur);
+                put_s(put_s(m, "BASS "), BPRE[bpre_cur].name); say(m);
+                if (!playing) trig_push(TRK_BASS, 100);
+            } else if (back) {                  /* SEL + HOME: the next kit (the voices before kept for SEL + GLO) */
                 char m[24];
                 memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1; rnd_prev_ok = 0;
                 kit_cur = (uint8_t)((kit_cur + 1u) % NKIT);
@@ -1203,7 +1387,7 @@ static void app_main(void)
                 snap_take(&cur); snap_put(&rnd_prev); rnd_prev = cur;
                 say("RANDOM SWAPPED");
             } else if (back && kit_prev_ok) {   /* SEL + GLO: the voices before the last kit (again: back) */
-                uint8_t t[NTRK][NVP];
+                uint8_t t[NDRUM][NVP];
                 memcpy(t, P.vp, sizeof t); memcpy(P.vp, kit_prev_vp, sizeof t); memcpy(kit_prev_vp, t, sizeof t);
                 say("KIT SWAPPED");
             } else section_button(SEC_GLO, back);
@@ -1244,7 +1428,7 @@ static void app_main(void)
                 } else { put_u(put_s(m, "LOADED S"), set.slot + 1u); say(m); edit_pat = cur_pat = 0; next_pat = 0xFF; fx_kept_ok = 0; }
             } else if (playing) say("STOP TO SAVE");
             else {
-                P.magic = PROJ_MAGIC; P.magic2 = BX_MAGIC;
+                P.magic = PROJ_MAGIC;
                 if (slot_save(set.slot, &P, sizeof P)) say("SAVE FAILED");
                 else { put_u(put_s(m, "SAVED S"), set.slot + 1u); say(m); set_dirty = 1; t_set = fm1_ms; }
             }
@@ -1259,10 +1443,20 @@ static void app_main(void)
         }
 
         /* ---- MIDI out: the hits */
-        while (hitq_r != hitq_w) {
-            uint32_t n = hitq[hitq_r % 32u], ch = set.ch ? set.ch - 1u : 9u;
-            hitq_r++;
-            if (set.out & 1u) { midi_send(0x90u | ch, n, 100); midi_send(0x80u | ch, n, 0); }
+        {   /* (the bass: on the next channel, CHAN + 1 (OMNI: 1), held until its next note or the stop) */
+            static uint8_t bass_on;
+            uint32_t bch = set.ch ? set.ch % 16u : 0u;
+            while (hitq_r != hitq_w) {
+                uint32_t n = hitq[hitq_r % 32u], ch = set.ch ? set.ch - 1u : 9u;
+                hitq_r++;
+                if (!(set.out & 1u)) continue;
+                if (n & HIT_BASS) {
+                    if (bass_on) midi_send(0x80u | bch, bass_on, 0);
+                    bass_on = (uint8_t)(n & 127u);
+                    midi_send(0x90u | bch, bass_on, 100);
+                } else { midi_send(0x90u | ch, n, 100); midi_send(0x80u | ch, n, 0); }
+            }
+            if (bass_on && (!playing || !(set.out & 1u))) { midi_send(0x80u | bch, bass_on, 0); bass_on = 0; }
         }
         {                                       /* MIDI clock out (OUT CLOCK / BOTH): 24 a quarter, start, stop */
             static uint32_t sent, was_playing;

@@ -40,8 +40,12 @@ int main(void)
 {
     static const uint8_t Q[NTRK][NVP] = {
         {40, 70, 60, 50, 127, 0, 0, 127, 0, 0, VCF_LP, 0}, {64, 70, 60, 60, 127, 0, 0, 127, 0, 0, VCF_LP, 0},
-        {64, 70, 60, 60, 127, 0, 0, 127, 0, 0, VCF_LP, 0}, {64, 70, 60, 60, 127, 0, 0, 127, 0, 0, VCF_LP, 0}};
+        {64, 70, 60, 60, 127, 0, 0, 127, 0, 0, VCF_LP, 0}, {64, 70, 60, 60, 127, 0, 0, 127, 0, 0, VCF_LP, 0},
+        {33, 70, 60, 40, 127, 0, 0, 127, 0, 0, VCF_LP, 0}};   /* (the bass: TUNE is the note, A1) */
+    /* the bass's own settings: the periodic filter on, the mod envelope on BRIGHT and LASER, a sub */
+    static const uint8_t BV0[NBV] = {90, 20, 70, 40,  90, 30, 40, 0,  2, 80, 64, PH_RESET,  0, 50, 104, 94,  40, 84, 64, 50};
     uint32_t v, a, m, fail = 0;
+    memcpy(P.bv, BV0, NBV);
     for (v = 0; v < NTRK; v++)
         for (a = 0; a < 3u; a++)
             for (m = 0; m < 3u; m++) fail += (uint32_t)run(v, a, m, Q[v], 1);

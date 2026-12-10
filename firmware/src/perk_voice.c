@@ -13,16 +13,18 @@
  *   V4  NOISE  noise                                modes: WHITE / CRUSH / RING
  *       METAL  six squares                          modes: CLOSED / OPEN / RIDE
  *       CYMBAL inharmonic FM + noise                modes: BELL / GONG / CRASH
+ *   BS  the bass (perk_bass.c): additive, a note per step   SAW / SQUARE / SPECT, three spectra each
  *
  * DECAY at the top (127) holds the voice open: a drone. The filter is a state-variable LP / BP / HP with a little
  * resonance; DRIVE is a dry / wet overdrive. An accented step plays at full level, the others a little softer.
  * Runs in the audio interrupt: voice_trigger() at a step, voices_render() every block. Reads P.vp (bytes). */
 
-enum { A_V1FOLD, A_V1WAVE, A_V1FM, A_V2FOLD, A_V2WAVE, A_V2CPLX, A_SNARE, A_CLAP, A_STRING, A_NOISE, A_METAL, A_CYM };
+enum { A_V1FOLD, A_V1WAVE, A_V1FM, A_V2FOLD, A_V2WAVE, A_V2CPLX, A_SNARE, A_CLAP, A_STRING, A_NOISE, A_METAL, A_CYM,
+       A_BSAW, A_BSQR, A_BSPEC };
 #define KS_LEN 2048u
 
 typedef struct {
-    uint8_t on, eng, mode, vcf, cut, bursts, drone;
+    uint8_t on, eng, mode, vcf, cut, bursts, drone, res;
     uint32_t ph, ph2, mph[6], inc, inc2;
     uint32_t env, ek, att;                      /* amplitude Q30: attack step (0: none), decay */
     uint32_t penv, pk;                          /* pitch envelope Q30 */
@@ -51,6 +53,7 @@ static volatile int32_t vpeak[NTRK];
 static int32_t scope_acc[NTRK];
 static uint8_t scope_div;
 static volatile int32_t lfo_now;                /* the LFO now, Q15 (perk_seq.c), and its master level */
+#include "perk_bass.c"
 
 /* the knobs as they sound: the voice's own, or the last step's lock; GLIDE eases the eight knobs toward that; then
  * the LFO, at each knob's own depth */
@@ -63,7 +66,7 @@ static void voice_eff(uint32_t v)
     for (i = NKNOB; i < NVP; i++) o->q[i] = src[i];
     for (i = 0; i < NKNOB; i++) {
         int32_t tv = (int32_t)(o->lk[i] != NOLOCK ? o->lk[i] : src[i]) << 16;
-        if (!g || !o->qok) o->qs[i] = tv;
+        if (!g || !o->qok || (v == TRK_BASS && i == VP_TUNE)) o->qs[i] = tv;   /* (the bass's note: its own glide) */
         else o->qs[i] += (int32_t)(((int64_t)(tv - o->qs[i]) * k16) >> 16);
         o->q[i] = (uint8_t)clampi((o->qs[i] + 32768) >> 16, 0, 127);
         if (lfo_now && P.ldep[v][i] && P.ldep[v][i] != LDEP_0) {
@@ -74,18 +77,19 @@ static void voice_eff(uint32_t v)
     o->qok = 1;
 }
 
-static const int16_t TUNE_LO[NTRK] = {22, 34, 40, 64};   /* TUNE 0..127 spans 4 octaves from here (MIDI notes) */
-static const char *const ALGO_NAME[12] = {"FOLD", "WAVE", "FM", "FOLD", "WAVE", "CPLX", "SNARE", "CLAP", "STRING",
-                                          "NOISE", "METAL", "CYMBAL"};
-static const char *const MODE_NAME[12][3] = {
+static const int16_t TUNE_LO[NTRK] = {22, 34, 40, 64, 0};   /* TUNE 0..127 spans 4 octaves from here (MIDI notes) */
+static const char *const ALGO_NAME[15] = {"FOLD", "WAVE", "FM", "FOLD", "WAVE", "CPLX", "SNARE", "CLAP", "STRING",
+                                          "NOISE", "METAL", "CYMBAL", "SAW", "SQUARE", "SPECT"};
+static const char *const MODE_NAME[15][3] = {
     {"CLEAN", "NOISE TR", "PULSE TR"}, {"ANALOG", "PHASE", "STEP"}, {"RATIO 1", "RATIO 2", "RATIO 3.5"},
     {"CLEAN", "NOISE TR", "PULSE TR"}, {"ANALOG", "PHASE", "STEP"}, {"SINE", "TRI", "SQUARE"},
     {"TIGHT", "FAT", "RIM"}, {"2 CLAPS", "3 CLAPS", "4 CLAPS"}, {"NOISE", "CLICK", "FM"},
-    {"WHITE", "CRUSH", "RING"}, {"CLOSED", "OPEN", "RIDE"}, {"BELL", "GONG", "CRASH"}};
-static const char *const P_NAME[12][2] = {
+    {"WHITE", "CRUSH", "RING"}, {"CLOSED", "OPEN", "RIDE"}, {"BELL", "GONG", "CRASH"},
+    {"SAW", "DUAL", "BRIGHT"}, {"SQUARE", "PULSE", "NARROW"}, {"IMPULSE", "TRIANGLE", "FORMANT"}};
+static const char *const P_NAME[15][2] = {
     {"P.ENV", "FOLD"}, {"P.ENV", "WAVE"}, {"P.ENV", "FM"}, {"P.ENV", "FOLD"}, {"P.ENV", "WAVE"}, {"FM", "MOD HZ"},
     {"SNAP", "TONE"}, {"SPREAD", "TONE"}, {"DAMP", "TONE"}, {"ATTACK", "TONE"}, {"NOISE", "SPREAD"},
-    {"BELL", "BRIGHT"}};
+    {"BELL", "BRIGHT"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}, {"BRIGHT", "LASER"}};
 
 static uint32_t engine_of(uint32_t v, const uint8_t *q) { return v * 3u + (q[VP_ALGO] > 2u ? 2u : q[VP_ALGO]); }
 
@@ -108,7 +112,15 @@ static void voice_params(uint32_t v)
     q = o->q;
     cut = q[VP_CUT]; vcf = q[VP_VCF] > 2u ? 0u : q[VP_VCF], d = q[VP_DRIVE], lv = q[VP_LEVEL];
     o->base16 = ((int32_t)TUNE_LO[v] + (int32_t)q[VP_TUNE] * 48 / 127) * 16;
-    if (cut != o->cut || vcf != o->vcf) {
+    if (v == TRK_BASS) {                        /* the bass: its partials, and its envelope on the cutoff */
+        uint32_t res = P.bv[BV_RES] * 118u / 127u;   /* (RESO 127: a Q of ~6, a squelch, never a whistle) */
+        if (o->on) bass_block(q);
+        cut = (uint32_t)clampi((int32_t)cut + ((BA.me * ((int32_t)P.bv[BV_M2CUT] - 64)) >> 14), 0, 127);
+        if (cut != o->cut || vcf != o->vcf || res != o->res) {
+            svf_set(&o->f, SVF_G[cut], res);
+            o->cut = (uint8_t)cut; o->vcf = (uint8_t)vcf; o->res = (uint8_t)res;
+        }
+    } else if (cut != o->cut || vcf != o->vcf) {
         svf_set(&o->f, SVF_G[cut], 24u);
         o->cut = (uint8_t)cut; o->vcf = (uint8_t)vcf;
     }
@@ -119,6 +131,12 @@ static void voice_params(uint32_t v)
     o->snd = (int32_t)q[VP_SEND] * 258;
     {                                           /* DECAY at the top: a drone, the VCA held open */
         uint32_t dr = q[VP_DECAY] >= 127u;
+        if (dr && !o->drone && v == TRK_BASS && !o->on) {   /* (the bass: a note to hold) */
+            o->on = 1; o->eng = (uint8_t)engine_of(v, q); o->mode = q[VP_MODE] % 3u;
+            o->env = 0; o->att = ENV_ONE / 88u; o->vel = 100 * 258;
+            bass_start(q, 100, 0);
+            bass_block(q);
+        }
         if (dr && !o->drone) { o->on = 1; o->eng = (uint8_t)engine_of(v, q); o->mode = q[VP_MODE] % 3u; if (!o->inc) o->inc = inc_n16(o->base16); }
         o->drone = (uint8_t)dr;
     }
@@ -136,6 +154,20 @@ static void voice_trigger(uint32_t v, uint32_t vel, const uint8_t *locks)
     q = o->q;
     dec = q[VP_DECAY]; p1 = q[VP_P1]; p2 = q[VP_P2];
     o->vel = (int32_t)(vel > 127u ? 127u : vel) * 258;
+    if (v == TRK_BASS) {                        /* the bass: a new note, or a slide into one (nothing restarts) */
+        int slide = BA.slide_next && o->on;
+        BA.slide_next = 0;
+        o->eng = (uint8_t)engine_of(v, q);
+        o->mode = q[VP_MODE] % 3u;
+        if (!slide) { o->dc = o->last; o->env = 0; o->t = 0; svf_reset(&o->f); }   /* in over 2 ms, the old note fading
+                                                 * out (the filter's too: its state starts again) */
+        o->att = ENV_ONE / 88u;                 /* (a slide: back up from where it is) */
+        o->ek = decay_k(dec);
+        o->on = 1;
+        bass_start(q, vel, slide);             /* (its partials: at the block, voice_params) */
+        hit_flash[v] = 1;
+        return;
+    }
     o->dc = o->last;                            /* the old sound fades out over ~1 ms: no click */
     o->eng = (uint8_t)engine_of(v, q);
     o->mode = q[VP_MODE] % 3u;
@@ -326,6 +358,7 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
         x = (s - o->lp) * 2;                    /* high passed */
         break;
     }
+    case A_BSAW: case A_BSQR: case A_BSPEC: x = bass_src(); break;
     case A_CYM: {
         static const uint8_t R[3] = {23, 44, 60};   /* Q4: 1.44, 2.75, 3.75 */
         int32_t m, idx;
@@ -364,7 +397,12 @@ static void voices_render(int32_t *mix, int32_t *send, uint32_t n)
             o->nenv = env_dec(o->nenv, o->nk);
             o->t++;
             /* the filter (LP fully open and HP fully closed are no filter), the drive */
-            if (!((o->vcf == VCF_LP && o->cut >= 127u) || (o->vcf == VCF_HP && o->cut == 0u)))
+            /* (the bass: its filter runs even fully open, as the mod envelope moves it in and out of there, and
+             * its resonance saturates, as a ladder's would) */
+            if (v == TRK_BASS) {
+                int32_t f = soft15(svf_run(&o->f, x, o->vcf));
+                if (!((o->vcf == VCF_LP && o->cut >= 127u) || (o->vcf == VCF_HP && o->cut == 0u))) x = f;
+            } else if (!((o->vcf == VCF_LP && o->cut >= 127u) || (o->vcf == VCF_HP && o->cut == 0u)))
                 x = svf_run(&o->f, x, o->vcf);
             if (o->dmix) {
                 int32_t w = soft15((int32_t)(((int64_t)x * o->dg) >> 8) + o->dbias) - soft15(o->dbias);

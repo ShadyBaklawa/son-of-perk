@@ -8,7 +8,7 @@ sh tests/run_host.sh tests/scripts/ui.txt >/dev/null
 python3 - <<'PY'
 import sys
 from PIL import Image
-GRID_Y, GRID_P = 128, 11                                # (perk.c: the same in every view)
+GRID_Y, GRID_P = 128, 9                                 # (perk.c: the same in every view; five rows)
 def sx(s): return 12 + s * 13 + s // 4                  # a step's left edge
 def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")   # (480 x 480: the screen x 2)
 def px(im, t, s): return im.getpixel((2 * (sx(s) + 2), 2 * (GRID_Y + t * GRID_P + 2)))  # (clear of the marks)
@@ -34,8 +34,8 @@ e = shot(2900)
 check("SEL + SAVE loads the saved project: the change is gone", row(e, 2)[:5] == ".#X.X", row(e, 2))
 f = shot(3400 - 100)
 check("a step held on SEQ: K1 ratchet x3 (notches), K2 a condition (a dot)",
-      max(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 7)))) < 40 and max(f.getpixel((2 * (sx(2) + 5), 2 * (GRID_Y + 2 * GRID_P + 3)))) < 40 and on(f, 2, 2),
-      str(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 7)))))
+      max(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 6)))) < 40 and max(f.getpixel((2 * (sx(2) + 5), 2 * (GRID_Y + 2 * GRID_P + 3)))) < 40 and on(f, 2, 2),
+      str(f.getpixel((2 * (sx(2) + 3), 2 * (GRID_Y + 2 * GRID_P + 6)))))
 g = shot(4000)
 lk = g.getpixel((2 * (sx(4) + 9), 2 * (GRID_Y + 2 * GRID_P + 1)))
 check("a step held on SOUND + K1: a lock (an amber corner), the step still on", lk[0] > 200 and lk[1] > 180 and lk[2] < 120 and on(g, 2, 4), str(lk))
@@ -50,7 +50,7 @@ sh tests/run_host.sh tests/scripts/ui2.txt > build/host/ui2.log
 python3 - <<'PY'
 import sys
 from PIL import Image
-GRID_Y, GRID_P = 128, 11
+GRID_Y, GRID_P = 128, 9
 def sx(s): return 12 + s * 13 + s // 4
 def shot(ms): return Image.open("build/host/perk-%d.png" % ms).convert("RGB")
 def px(im, t, s): return im.getpixel((2 * (sx(s) + 2), 2 * (GRID_Y + t * GRID_P + 2)))  # (clear of the marks)
