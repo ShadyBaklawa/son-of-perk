@@ -16,6 +16,8 @@ manual is in [docs/MANUAL.md](docs/MANUAL.md).
 <p align="center"><img src="docs/showcase/sop-screens.png" alt="Twelve Son of Perk screens from the real firmware: voice pages (V1 sound, chord strum, digi bytes, V2 out), the bass (sound, spectrum, mod), the sequencer (scopes, tempo), the master signal path and delay, and MIDI" width="900"></p>
 <p align="center"><sub>Every screen above is the real firmware, run on a computer by <code>tools/make_showcase.py</code>.</sub></p>
 
+<p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (V1 to V4 and the BS bass), each engine, envelope, filter, drive, level and pan, into the stereo mix; sends to the BBD delay, which returns into the mix; then BIT, master drive, compressor, volume, limiter and soft clip, out to headphones and USB audio" width="900"></p>
+
 ## The idea
 
 Four voices sit side by side, and **every voice has the same eight knobs**:
