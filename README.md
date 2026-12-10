@@ -3,7 +3,8 @@
 **Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or
 endorsed by Erica Synths.**
 
-Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples.
+Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
+manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
 > **Status: 0.5 with the new screen, not tested on an FM-1 yet.** Everything below runs on the computer
 > (`tests/run_host_tests.sh`) and CI builds the FM-1 package; the hardware test comes before any release.

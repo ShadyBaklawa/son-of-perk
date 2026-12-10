@@ -1,0 +1,221 @@
+# Son of Perk: manual
+
+Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or
+endorsed by Erica Synths.
+
+Son of Perk is free GPL-3.0 firmware for the **M-VAVE FM-1**. It turns the FM-1 into a four-voice drum synthesizer
+with a 4-track step sequencer. Every sound is synthesised in real time; there are no samples.
+
+> Version 0.5. Not yet tested on an FM-1.
+
+---
+
+## 1. Quick start
+
+1. Press **PLAY**. The demo pattern A1 plays.
+2. Press a **black key** (F#3, G#3, A#3 or C#4) to pick a voice, V1 to V4.
+3. Tap the **white keys** to turn that voice's 16 steps on and off.
+4. Turn **K1–K4** to shape the voice. Press **EDIT** for its next page.
+5. Turn **ALGORITHM** to hear the voice's nine sounds.
+6. Press **SEL + HOME** to load the next kit.
+7. To keep your work, stop, pick a slot with **PRESETS** and press **SAVE**.
+
+---
+
+## 2. The panel
+
+| Control | What it does |
+| --- | --- |
+| White keys | The 16 steps of the selected track. Tap: on / off. Hold: accent. While a step is held, the knobs edit that step. |
+| F#3 G#3 A#3 C#4 | Select V1, V2, V3, V4. When stopped, the key plays the voice. With REC on, it records a hit. |
+| F#4 G#4 A#4 C#5 | Patterns 1–4 of the current bank. They change at the end of the bar. Hold one and press another to copy it. |
+| D#5 | Next bank (A, B, C, D). |
+| PLAY | Start / stop. **SEL + PLAY**: restart every track from its first step, still playing. |
+| REC | Record knob moves and hits. See section 6. |
+| HOME | The voice's SOUND page. **SEL + HOME**: the next built-in kit. |
+| EDIT | The voice's next page (SOUND, OUT, SWITCH, LFO). **SEL + EDIT**: the page before. |
+| FX | The master section, then its next page. **SEL + FX**: every effect off; again: back on. |
+| SEQ | The sequencer pages. |
+| GLO | Global settings and the KIT page. **SEL + GLO**: swap back to the voices before the last kit. |
+| ALGORITHM | The selected voice's algorithm and mode (9 sounds). |
+| SELECT | The page. |
+| K1–K4 | The four values on the screen. **SEL + a knob** on a voice page: the same change on all four voices. |
+| PRESETS | The project slot, 1–8. |
+| SAVE | Save the project to the slot (stopped). **SEL + SAVE**: load it (stopped). |
+| ENV | Mute the selected track. |
+| LFO (button) | Solo the selected track. |
+| OCT− / OCT+ | The previous / next track. With SEL held: nudge the tempo 4 % slower / faster. |
+| ARP | Tap tempo. |
+
+---
+
+## 3. The voices
+
+Each of the four voices has **the same eight knobs** on two pages:
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| SOUND | TUNE | DECAY | P1 | P2 |
+| OUT | CUTOFF | DRIVE | SEND | LEVEL |
+| SWITCH | ALGO | MODE | VCF (LP / BP / HP) | |
+| LFO | LFO> (the knob the LFO moves) | DEPTH (+/−) | | |
+
+- **DECAY all the way up makes the voice a drone.** It stays open, and each step only restarts its envelopes.
+- **SEND** feeds the voice into the delay.
+- **DRIVE** saturates the voice before its level.
+- **P1 and P2** change with the algorithm (see the table).
+
+| Voice | Algorithm 1 | Algorithm 2 | Algorithm 3 |
+| --- | --- | --- | --- |
+| **V1** low | FOLD: sine with a pitch envelope and a wavefolder. Modes: clean, noise transient, pulse transient. P1 pitch env, P2 fold. | WAVE: a morphing wave. Modes: ANALOG, PHASE, STEP. P1 pitch env, P2 wave. | FM: 2-operator kick. Modes: ratio 1, 2, 3.5. P1 pitch env, P2 FM amount. |
+| **V2** mid | FOLD, as V1 | WAVE, as V1 | CPLX: FM with a free modulator. Modes: sine, triangle, square. P1 FM, P2 modulator pitch. |
+| **V3** snare | SNARE: two sines and noise. Modes: tight, fat, rim. P1 snap, P2 tone. | CLAP: 2, 3 or 4 noise bursts. P1 spread, P2 tone. | STRING: a plucked string, struck by noise, a click or FM. P1 damping, P2 tone. |
+| **V4** metal | NOISE: white, crushed, ring-modulated. P1 attack, P2 tone. | METAL: six square waves. Modes: closed, open, ride. P1 noise, P2 spread. | CYMBAL: inharmonic FM and noise. Modes: bell, gong, crash. P1 bell, P2 brightness. |
+
+---
+
+## 4. The master section (FX)
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s) | TONE (DARK / BRIGHT) |
+| DELAY MOD | RATE | DEPTH | LEVEL (the delay's return) | |
+| COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
+| MASTER | DRIVE | VOLUME | | |
+| LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
+
+- **The delay** is a bucket-brigade-style echo. Its time glides when you turn it. Feedback can run away, softly.
+- **The LFO** is shared by all four voices. Its shapes are sine, ramp, triangle, pulse, double-decay saw, saw and
+  random. RATE runs 0.1–20 Hz free, or 1/8 bar to 8 bars when synced. Each voice picks its own target knob and depth
+  on its own LFO page, and all eight knobs can have their own depth.
+- **SEL + FX** turns off the delay, the compressor and the drive at once. Press it again to bring them back.
+
+The signal flows from the voices (each with its filter and drive) into the delay send, then through the master drive
+and the compressor to the output.
+
+---
+
+## 5. The sequencer
+
+There are four tracks, one per voice, with 16 steps each. There are **16 patterns** in 4 banks (A1 … D4).
+
+**SEQ pages** (per track, unless noted):
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| LOOP | START (first step) | LENGTH 1–16 | CLOCK | DIR (FWD, REV, PING, RND) |
+| FEEL | SHUFFLE 0–15 | GROOVE (OFF, A, B, C, RND) | | |
+| TEMPO (all tracks) | BPM | CHAIN | GLIDE | |
+
+- **CLOCK** sets each track's speed: /8 /4 /3 /2 x3/4 x1 x3/2 x2 x3 x4 x8. The x3/4 and x3/2 settings are the
+  triplet clocks. Different lengths and clocks per track give polyrhythms.
+- **GROOVE** applies an accent map to the track's levels.
+- **CHAIN** plays patterns A1 up to the pattern you pick, one bar each, in order.
+- **GLIDE** makes knob changes and locked values slide instead of jumping.
+
+**Editing a step** (hold the white key):
+
+- On SEQ: K1 sets **RATCHET** (x1–x5 hits in the step). K2 sets the **CONDITION**: odds 1/2 1/3 1/4 1/8 2/3 3/4
+  4/5 7/8, or chances of 10 / 25 / 50 / 90 %.
+- On SOUND or OUT: the knobs **lock** that step's values. The step gets an amber corner, and its locked values
+  show in amber.
+- Press **another step** while holding: the first step is copied onto it, with its hit, accent, ratchet, condition
+  and locks.
+- Press **REC** while holding: the step's locks, ratchet and condition are cleared.
+
+**Patterns:** hold a pattern key and press another to copy the whole pattern. Pattern changes wait for the end of
+the bar.
+
+---
+
+## 6. Recording
+
+Press **REC** to start recording. If the sequencer is stopped, it starts too.
+
+- **Knob moves** on SOUND or OUT are recorded into the steps as they pass, as locks.
+- **The voice keys** (and incoming MIDI notes) record hits on the nearest step of their track. A hit played late in a
+  step goes on the next one.
+- **Hold REC and turn a knob** to clear that knob's recordings on the track.
+- **SEL + REC** clears all the track's locks in this pattern.
+
+---
+
+## 7. Tempo and sync
+
+- Set the **BPM** on SEQ > TEMPO or on GLO, from 40 to 250.
+- **ARP** taps the tempo. It uses the average of your last taps, and starts a new count after 2 s.
+- **SEL + OCT− / OCT+** held nudges the tempo 4 % slower or faster, for lining up with another player.
+- **SEL + PLAY** restarts every track from its first step without stopping.
+- With **SYNC** set to MIDI, the incoming MIDI clock and start / stop are followed.
+
+---
+
+## 8. Kits and projects
+
+- There are **8 built-in kits**: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN and DRONE. **SEL + HOME** loads the
+  next one into the four voices; the pattern stays. **SEL + GLO** swaps back to the voices you had before.
+- There are **8 user kits**. On GLO's KIT page, K1 picks a kit. **SAVE** stores the four voices, their LFO depths and
+  the master section as the user kit you picked. **SEL + SAVE** loads the kit you picked.
+- There are **8 project slots**. Pick one with **PRESETS**, then **SAVE** (stopped) or **SEL + SAVE** to load. An
+  empty slot starts with its own kit and four demo patterns.
+- Son of Perk's storage is its own. It doesn't touch another firmware's projects.
+
+---
+
+## 9. MIDI
+
+| | |
+| --- | --- |
+| Notes in | 36–39 play V1–V4. GM notes 35, 40, 42, 44 and 46 also play them. Velocity sets the level. |
+| CC in | 16–23: V1's eight knobs (TUNE … LEVEL). 24–31: V2. 32–39: V3. 40–47: V4. |
+| Clock in | Followed when SYNC is MIDI. |
+| Out (GLO > OUT) | OFF; NOTES (every hit as notes 36–39); CLOCK (clock and start / stop); BOTH. |
+| Channel (GLO > CHAN) | OMNI or 1–16. |
+
+---
+
+## 10. The screen
+
+The screen shows one of three views, depending on the section. The step grid is in the same place in all three.
+
+- **Panel** (voice pages and GLO): four drawn knobs for the page, the voice's other four knobs as bars, the
+  track's loop settings, and level meters for each voice and the output.
+- **Telemetry** (SEQ): a channel for each voice, with a live scope, a level meter and its decay, cutoff, drive and
+  send. Below are the page's four values, the page tabs, the current step and bar, and the CPU load.
+- **Signal path** (FX): the voices, their filters, the send, the delay, the drive, the compressor (with its gain
+  reduction), the output and the LFO. The box for the page you're editing is lit in amber, and the voices light up
+  as they play.
+
+How to read the grid:
+
+| Mark | Meaning |
+| --- | --- |
+| Orange | A step |
+| Red | An accent |
+| White | The step playing now |
+| Amber | The held step |
+| Notches | A ratchet |
+| Dot | A condition |
+| Amber corner | Locked values |
+| Dark | Outside the loop |
+| M / S at the right | Muted / soloed track |
+
+---
+
+## 11. What the FM-1 can't do
+
+The FM-1 has a stereo output and no analog jacks. So there are no separate voice outputs, no send / return jacks,
+no analog trigger or clock jacks, and no SD card. The four voices are mixed in mono to both channels.
+
+---
+
+## 12. Install and credits
+
+Son of Perk will install with one click from its installer page and from the FM-1 Firmware Hub, once it is
+released. Its identity is FM-1_847.
+
+It is built on Dinghy (zvenson), which is built on Felucca (Leo Kuroshita) and SLOOP (isod89). The source is at
+github.com/ShadyBaklawa/son-of-perk under GPL-3.0.
+
+Son of Perk is an independent work inspired by the workflow of the Erica Synths Perkons HD-01. It is not affiliated
+with or endorsed by Erica Synths, and it uses none of their code, samples or artwork.

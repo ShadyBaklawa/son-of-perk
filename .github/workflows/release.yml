@@ -1,5 +1,6 @@
 # Son of Perk: build the FM-1 package on GitHub with the Firmware Hub's shared, attested workflow (zvenson/fm1-build).
-# Every push and every manual run: build/son-of-perk.fwsc as the run's "packages" artifact.
+# Every push and every manual run: build/son-of-perk.fwsc and a one-file test installer page as the run's "packages"
+# artifact.
 # A tag vX.Y: also build/son-of-perk-X.Y.fwsc, published as the release, with a build attestation.
 name: release
 
@@ -19,6 +20,7 @@ jobs:
     with:
       build: |
         ./build.sh
+        python3 tools/make_installer.py build/son-of-perk.fwsc "test-${GITHUB_SHA%"${GITHUB_SHA#???????}"}" build/son-of-perk-test-installer.html
         if [ "$GITHUB_REF_TYPE" = tag ]; then ./build.sh --release "${GITHUB_REF_NAME#v}"; fi
-      packages: build/son-of-perk*.fwsc
+      packages: build/son-of-perk*
       test: sh tests/run_host_tests.sh && sh tests/run_tests.sh
