@@ -16,6 +16,8 @@ manual is in [docs/MANUAL.md](docs/MANUAL.md).
 <p align="center"><img src="docs/showcase/sop-screens.png" alt="Twelve Son of Perk screens from the real firmware: voice pages (V1 sound, chord strum, digi bytes, V2 out), the bass (sound, spectrum, mod), the sequencer (scopes, tempo), the master signal path and delay, and MIDI" width="900"></p>
 <p align="center"><sub>Every screen above is the real firmware, run on a computer by <code>tools/make_showcase.py</code>.</sub></p>
 
+<p align="center"><img src="docs/showcase/sop-live.gif" width="320" alt="Son of Perk's screen while it plays: a voice page, the SEQ scopes and meters, the signal path and the GLO page, ten seconds from the real firmware"></p>
+
 ## The idea
 
 Four voices sit side by side, and **every voice has the same eight knobs**:
