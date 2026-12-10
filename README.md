@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/brand/sop-banner.png" alt="SON OF PERK in the firmware's own 5x7 dot-matrix font, over a scope trace of its demo pattern. 4-voice drum synth, M-VAVE FM-1 firmware" width="900"></p>
+
 # Son of Perk
+
+<h3 align="center">⬇&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest">Install on an FM-1</a> &nbsp;·&nbsp; 📖&nbsp; <a href="docs/MANUAL.md">Read the manual</a> &nbsp;·&nbsp; 💾&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest/download/son-of-perk.fwsc">Download the .fwsc</a></h3>
 
 **Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or
 endorsed by Erica Synths.**
