@@ -2,7 +2,7 @@
 
 # Son of Perk
 
-<h3 align="center">⬇&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest">Install on an FM-1</a> &nbsp;·&nbsp; 📖&nbsp; <a href="docs/MANUAL.md">Read the manual</a> &nbsp;·&nbsp; 💾&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest/download/son-of-perk.fwsc">Download the .fwsc</a></h3>
+<h3 align="center">⬇&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest">Install on an FM-1</a> &nbsp;·&nbsp; 📖&nbsp; <a href="docs/MANUAL.md">Read the manual</a> &nbsp;·&nbsp; 💾&nbsp; <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest/download/son-of-perk.fwsc">Download the .fwsc</a> &nbsp;·&nbsp; 🔊&nbsp; <a href="https://shadybaklawa.github.io/son-of-perk/">Listen</a></h3>
 
 **Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01. Not affiliated with or
 endorsed by Erica Synths.**
