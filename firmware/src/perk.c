@@ -54,9 +54,12 @@ __attribute__((noinline)) static void app_audio(int32_t *out, uint32_t n)
 }
 
 /* ======================================================================== kits and the project */
-/* a kit: per voice TUNE DECAY P1 P2  CUT DRIVE SEND LEVEL  ALGO MODE VCF; then the delay's time and return */
-#define NKIT 8u
-typedef struct { const char *name; uint8_t v[NTRK][11]; uint8_t dtime, dret, drange; } kit_t;
+/* a kit (a factory preset): per voice TUNE DECAY P1 P2  CUT DRIVE SEND LEVEL  ALGO MODE VCF; the delay's time, return
+ * and range; then (the presets 9-16; 0: the defaults) the feedback, the delay's modulation depth, the compressor's
+ * amount, the master drive, the LFO's shape + 1, rate, and one knob per voice it moves (knob + 1, depth) */
+#define NKIT 16u
+#define NUKIT 8u                                /* the user kits (blobs 0-7) */
+typedef struct { const char *name; uint8_t v[NTRK][11]; uint8_t dtime, dret, drange; uint8_t dfb, ddepth, camt, mdrive, lshape, lrate; uint8_t lk[NTRK][2]; } kit_t;
 static const kit_t KITS[NKIT] = {
     {"STORM",  {{40, 52, 70, 30, 127, 40, 0, 120, 0, 1, VCF_LP}, {70, 46, 60, 80, 110, 20, 30, 104, 2, 0, VCF_LP},
                 {60, 46, 60, 70, 127, 30, 20, 104, 0, 0, VCF_LP}, {64, 50, 40, 60, 40, 10, 10, 96, 1, 0, VCF_HP}}, 70, 70, 1},
@@ -74,8 +77,33 @@ static const kit_t KITS[NKIT] = {
                 {64, 30, 20, 100, 127, 50, 50, 100, 1, 0, VCF_LP}, {80, 30, 0, 120, 80, 30, 40, 92, 0, 1, VCF_HP}}, 30, 80, 0},
     {"DRONE",  {{30, 60, 20, 40, 90, 50, 0, 110, 1, 0, VCF_LP}, {40, 127, 30, 50, 60, 60, 60, 70, 2, 1, VCF_LP},
                 {60, 70, 60, 60, 110, 20, 40, 96, 0, 1, VCF_LP}, {70, 60, 30, 70, 60, 10, 40, 88, 1, 2, VCF_HP}}, 110, 80, 1},
+    {"TOXIC",  {{38, 50, 100, 60, 127, 70, 0, 118, 2, 1, VCF_LP}, {72, 40, 110, 90, 100, 60, 40, 96, 2, 2, VCF_BP},
+                {58, 36, 70, 80, 120, 50, 30, 100, 0, 2, VCF_LP}, {84, 30, 30, 110, 70, 40, 30, 90, 1, 0, VCF_HP}}, 44, 60, 1,
+                70, 30, 90, 40, LS_RANDOM + 1, 70, {{0, 0}, {4, 100}, {0, 0}, {8, 40}}},
+    {"RUST",   {{32, 56, 60, 80, 110, 90, 0, 116, 0, 2, VCF_LP}, {54, 44, 80, 60, 90, 100, 20, 94, 0, 1, VCF_LP},
+                {62, 38, 50, 60, 110, 90, 20, 98, 0, 1, VCF_LP}, {66, 44, 60, 50, 60, 80, 20, 88, 1, 1, VCF_HP}}, 36, 50, 0,
+                40, 10, 100, 70, LS_TRI + 1, 50, {{0, 0}, {0, 0}, {0, 0}, {3, 90}}},
+    {"SIGNAL", {{50, 52, 40, 100, 127, 30, 10, 120, 2, 0, VCF_LP}, {100, 36, 70, 120, 127, 10, 60, 92, 2, 0, VCF_HP},
+                {96, 50, 40, 90, 127, 0, 50, 96, 2, 0, VCF_BP}, {110, 30, 90, 30, 90, 10, 40, 92, 1, 2, VCF_HP}}, 62, 70, 1,
+                60, 40, 100, 20, LS_RAMP + 1, 90, {{0, 0}, {1, 90}, {4, 40}, {0, 0}}},
+    {"MOTOR",  {{30, 46, 90, 40, 127, 50, 0, 120, 1, 2, VCF_LP}, {46, 40, 60, 70, 100, 50, 20, 100, 1, 2, VCF_LP},
+                {54, 34, 30, 60, 127, 40, 10, 100, 0, 0, VCF_LP}, {74, 24, 20, 70, 80, 20, 10, 92, 1, 0, VCF_HP}}, 50, 40, 0,
+                50, 20, 110, 50, LS_PULSE + 1, 64, {{0, 0}, {5, 100}, {0, 0}, {2, 30}}},
+    {"HOLLOW", {{26, 70, 40, 30, 90, 10, 10, 122, 0, 0, VCF_LP}, {40, 66, 50, 40, 80, 0, 70, 96, 0, 0, VCF_BP},
+                {72, 74, 50, 70, 90, 0, 70, 96, 2, 1, VCF_LP}, {86, 70, 80, 40, 50, 0, 60, 84, 2, 1, VCF_HP}}, 96, 90, 1,
+                80, 50, 40, 0, LS_SINE + 1, 30, {{0, 0}, {4, 30}, {3, 90}, {0, 0}}},
+    {"ACID",   {{40, 44, 110, 40, 127, 60, 0, 118, 0, 1, VCF_LP}, {58, 50, 80, 100, 70, 80, 40, 100, 1, 0, VCF_LP},
+                {60, 40, 60, 60, 127, 30, 30, 98, 1, 0, VCF_BP}, {78, 30, 40, 90, 80, 20, 20, 90, 0, 0, VCF_HP}}, 54, 60, 1,
+                66, 20, 80, 30, LS_TRI + 1, 80, {{0, 0}, {4, 110}, {0, 0}, {0, 0}}},
+    {"VOID",   {{20, 90, 30, 20, 80, 40, 20, 124, 1, 0, VCF_LP}, {30, 127, 20, 30, 50, 20, 40, 40, 1, 0, VCF_LP},
+                {40, 80, 90, 30, 60, 10, 80, 92, 2, 2, VCF_LP}, {50, 90, 40, 20, 40, 10, 80, 80, 2, 1, VCF_BP}}, 120, 64, 1,
+                45, 60, 30, 0, LS_SINE + 1, 20, {{0, 0}, {4, 100}, {1, 80}, {4, 30}}},
+    {"FURNACE", {{34, 48, 100, 110, 127, 90, 0, 112, 0, 1, VCF_LP}, {62, 40, 90, 100, 120, 80, 20, 92, 0, 2, VCF_LP},
+                {60, 40, 70, 100, 127, 80, 20, 96, 0, 0, VCF_LP}, {70, 34, 80, 100, 90, 70, 20, 86, 0, 1, VCF_BP}}, 40, 50, 0,
+                30, 0, 90, 45, LS_DDSAW + 1, 60, {{0, 0}, {0, 0}, {0, 0}, {5, 100}}},
 };
 static uint8_t kit_cur, kit_prev_vp[NTRK][NVP], kit_prev_ok;
+static uint8_t rnd_prev_ok;                     /* 1: SEL + GLO swaps back a RANDOM ALL (the last thing done) */
 
 static void kit_apply(project_t *p, uint32_t k)
 {
@@ -86,6 +114,11 @@ static void kit_apply(project_t *p, uint32_t k)
         for (i = 0; i < NKNOB; i++) p->ldep[t][i] = LDEP_0;
     }
     p->fx[FX_DTIME] = K->dtime; p->fx[FX_DRET] = K->dret; p->fx[FX_DRANGE] = K->drange;
+    if (K->lshape) {                            /* a full preset: the master section and the LFO too */
+        p->fx[FX_DFB] = K->dfb; p->fx[FX_DDEPTH] = K->ddepth; p->fx[FX_CAMT] = K->camt; p->fx[FX_MDRIVE] = K->mdrive;
+        p->fx[FX_LSHAPE] = (uint8_t)(K->lshape - 1u); p->fx[FX_LRATE] = K->lrate; p->fx[FX_LSYNC] = 1; p->fx[FX_LLEVEL] = 100;
+        for (t = 0; t < NTRK; t++) if (K->lk[t][0]) p->ldep[t][K->lk[t][0] - 1u] = K->lk[t][1];
+    }
 }
 
 static void proj_default(project_t *p, uint32_t slot)
@@ -145,8 +178,6 @@ static int8_t held_step = -1;                   /* a white key held: the knobs e
 enum { SEC_VOICE, SEC_FX, SEC_SEQ, SEC_GLO };
 static const uint8_t NPAGES[4] = {4, 5, 3, 2};
 static const char *const VOICE_PG[4] = {"SOUND", "OUT", "SWITCH", "LFO"};
-static const char *const FX_PG[5] = {"DELAY", "DELAY MOD", "COMP", "MASTER", "LFO"};
-static const char *const SEQ_PG[3] = {"LOOP", "FEEL", "TEMPO"};
 static uint32_t cpu_pct;
 static uint8_t step_tmp;                        /* (the held step's lock as the knob found it: NOLOCK, none) */
 
@@ -230,7 +261,7 @@ static pval_t knob(uint32_t k)
         }
     default:
         if (page[SEC_GLO] % 2u) {
-            if (k == 0) return pv(&kit_sel, "KIT", 0, 2 * NKIT - 1, F_KIT, 0);
+            if (k == 0) return pv(&kit_sel, "KIT", 0, NKIT + NUKIT - 1, F_KIT, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
         }
         if (k == 0) return pv(&P.bpm, "BPM", 40, 250, F_PLAIN, 0);
@@ -306,8 +337,8 @@ static char *pat_name(char *d, uint32_t p) { *d++ = (char)('A' + p / 4u % 4u); *
  * The screen is drawn in three strips of 80 rows; everything is drawn in each, clipped. */
 #include "perk_font5.h"
 #define I_WHITE RGB(225, 225, 220)
-#define I_GREY RGB(105, 105, 105)
-#define I_DARK RGB(44, 44, 44)
+#define I_GREY RGB(160, 160, 155)
+#define I_DARK RGB(60, 60, 60)
 #define I_PANEL RGB(22, 22, 22)
 #define I_OFF RGB(14, 14, 14)
 #define I_ORANGE RGB(255, 110, 20)
@@ -426,6 +457,10 @@ static void grid(int32_t y0, int32_t h, int32_t pitch)
         }
     }
 }
+/* the big font (8 x 16) for what is read while playing; the 5x7 one for small print */
+static int32_t ts(int32_t x, int32_t y, const char *s, uint16_t c) { return cv_text(x, y, &FONT_S, s, c); }
+static void tsc(int32_t cx, int32_t y, const char *s, uint16_t c) { ts(cx - text_w(&FONT_S, s) / 2, y, s, c); }
+
 /* the four values of the page (a step held: the step's), as name over value in four cells */
 static void cells(int32_t y)
 {
@@ -437,8 +472,8 @@ static void cells(int32_t y)
         if (!v.p) continue;
         if (held_step >= 0 && voice_knob_page() && step_tmp == NOLOCK) vc = I_GREY;
         fmt_val(&v, b);
-        t5c(30 + (int32_t)k * 60, y, v.name, I_GREY);
-        t5c(30 + (int32_t)k * 60, y + 10, b, vc);
+        tsc(30 + (int32_t)k * 60, y, v.name, I_GREY);
+        tsc(30 + (int32_t)k * 60, y + 16, b, vc);
     }
 }
 /* the page tabs, the current one lit */
@@ -446,36 +481,36 @@ static void tabs(int32_t y, const char *const *names, uint32_t n, uint32_t cur)
 {
     int32_t w = 0, x;
     uint32_t i;
-    for (i = 0; i < n; i++) w += t5w(names[i]) + 8;
-    x = 120 - (w - 8) / 2;
+    for (i = 0; i < n; i++) w += text_w(&FONT_S, names[i]) + 10;
+    x = 120 - (w - 10) / 2;
     for (i = 0; i < n; i++) {
-        int32_t tw = t5w(names[i]);
-        if (i == cur) cv_rect(x - 2, y - 2, tw + 4, 11, I_AMBER);
-        t5(x, y, names[i], i == cur ? C_BLACK : I_GREY);
-        x += tw + 8;
+        int32_t tw = text_w(&FONT_S, names[i]);
+        if (i == cur) cv_rect(x - 3, y, tw + 6, 16, I_AMBER);
+        ts(x, y, names[i], i == cur ? C_BLACK : I_GREY);
+        x += tw + 10;
     }
 }
 static void header(void)
 {
     char a[32], *d;
-    cv_rect(10, 2, 220, 12, I_HEAD);
+    cv_rect(10, 1, 220, 17, I_HEAD);
     d = put_s(a, "S");
     d = put_u(d, set.slot + 1u);
-    *d++ = '/'; d = pat_name(d, playing ? cur_pat : edit_pat);
+    *d++ = ' '; d = pat_name(d, playing ? cur_pat : edit_pat);
     if (next_pat < NPAT) { *d++ = '>'; d = pat_name(d, next_pat); }
     else if (playing && edit_pat != cur_pat) { *d++ = '/'; d = pat_name(d, edit_pat); }
     *d = 0;
-    t5(13, 5, a, C_BLACK);
-    d = put_u(a, P.bpm);
-    if (rec_on) { cv_rect(190, 2, 22, 12, I_RED); t5(192, 5, "REC", I_WHITE); }
-    t5(227 - t5w(a), 5, a, C_BLACK);
+    ts(13, 1, a, C_BLACK);
+    put_u(a, P.bpm);
+    if (rec_on) { cv_rect(170, 1, 30, 17, I_RED); ts(173, 1, "REC", I_WHITE); }
+    ts(227 - text_w(&FONT_S, a), 1, a, C_BLACK);
     if (fm1_ms < msg_until) {
-        int32_t w = t5w(msg);
-        cv_rect(120 - w / 2 - 4, 2, w + 8, 12, I_AMBER);
-        t5c(120, 5, msg, C_BLACK);
+        int32_t w = text_w(&FONT_S, msg);
+        cv_rect(120 - w / 2 - 4, 1, w + 8, 17, I_AMBER);
+        tsc(120, 1, msg, C_BLACK);
     } else {
-        static const char *const SEC[4] = {"VOICE", "MASTER", "SEQUENCER", "GLOBAL"};
-        t5c(120, 5, SEC[section], C_BLACK);
+        static const char *const SEC[4] = {"VOICE", "MASTER", "SEQ", "GLOBAL"};
+        tsc(120, 1, SEC[section], C_BLACK);
     }
 }
 /* the voice's line: name, algorithm / mode, or the held step */
@@ -484,174 +519,154 @@ static void voice_line(int32_t y, const char *right)
     const uint8_t *q = P.vp[sel_trk];
     uint32_t e = engine_of(sel_trk, q);
     char a[40], *d;
-    int32_t x = t5(12, y, TRK_NAME[sel_trk], I_ORANGE) + 8;
+    int32_t x = ts(12, y, TRK_NAME[sel_trk], I_ORANGE) + 8;
     if (held_step >= 0) {
         uint32_t xs = P.pat[edit_pat].xstep[sel_trk][held_step];
         d = put_s(a, "STEP "); d = put_u(d, (uint32_t)held_step + 1u);
-        if (X_RAT(xs)) { d = put_s(d, " X"); d = put_u(d, X_RAT(xs) + 1u); }
+        if (X_RAT(xs)) { d = put_s(d, " x"); d = put_u(d, X_RAT(xs) + 1u); }
         if (X_COND(xs)) { d = put_s(d, " "); d = put_s(d, L_COND[X_COND(xs) % NCOND]); }
-        if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " LOCK");
-        t5(x, y, a, I_AMBER);
-    } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, " / "); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); t5(x, y, a, I_WHITE); }
-    if (right) { put_s(put_s(put_s(a, "["), right), "]"); t5(228 - t5w(a), y, a, I_AMBER); }
-    cv_rect(10, y + 11, 220, 1, I_DARK);
+        if (step_locked(edit_pat, sel_trk, (uint32_t)held_step)) put_s(d, " L");
+        ts(x, y, a, I_AMBER);
+    } else { d = put_s(a, ALGO_NAME[e]); d = put_s(d, "/"); put_s(d, MODE_NAME[e][q[VP_MODE] % 3u]); ts(x, y, a, I_WHITE); }
+    if (right) ts(228 - text_w(&FONT_S, right), y, right, I_AMBER);
+    cv_rect(10, y + 17, 220, 1, I_DARK);
 }
 static void loop_line(int32_t y)
 {
     char a[48], *d;
     uint32_t t = sel_trk;
     d = put_s(a, "LEN "); d = put_u(d, P.len[t] ? P.len[t] : 16u);
-    d = put_s(d, "  CLK "); d = put_s(d, L_CLK[P.clk[t] % NCLK]);
-    d = put_s(d, "  "); d = put_s(d, L_DIR[P.dir[t] & 3u]);
-    d = put_s(d, "  SH "); put_u(d, P.shuf[t]);
-    t5(12, y, a, I_GREY);
+    d = put_s(d, " "); d = put_s(d, L_CLK[P.clk[t] % NCLK]);
+    d = put_s(d, " "); d = put_s(d, L_DIR[P.dir[t] & 3u]);
+    d = put_s(d, " SH "); put_u(d, P.shuf[t]);
+    ts(12, y, a, I_GREY);
 }
 static void meters_row(int32_t y)
 {
     uint32_t t;
-    box(10, y, 220, 17, I_DARK);
     for (t = 0; t < NTRK; t++) {
-        int32_t x = 14 + (int32_t)t * 45;
-        t5(x, y + 5, TRK_NAME[t], t == sel_trk ? I_ORANGE : I_GREY);
-        meter(x + 15, y + 4, 5, vpeak[t] * 2, 0);
+        int32_t x = 12 + (int32_t)t * 45;
+        t5(x, y + 1, TRK_NAME[t], t == sel_trk ? I_ORANGE : I_GREY);
+        meter(x + 14, y, 5, vpeak[t] * 2, 0);
     }
-    t5(198, y + 5, "OUT", I_GREY);
-    meter(218, y + 4, 2, out_peak, 0);
+    t5(193, y + 1, "OUT", I_GREY);
+    meter(213, y, 3, out_peak, 0);
 }
 
 static void view_panel(void)
 {
-    static const char *const OTHER[2][4] = {{"CUT", "DRV", "SND", "LVL"}, {"TUN", "DEC", "P1", "P2"}};
     uint32_t k, pg = page[SEC_VOICE] % 4u;
     char b[24];
     if (section == SEC_GLO) {
         char *d = put_s(b, "CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
-        t5(12, 20, page[SEC_GLO] % 2u ? "KITS  SAVE / SEL+SAVE: LOAD" : "GLOBAL", I_WHITE);
-        t5(228 - t5w(b), 20, b, cpu_pct > 70u ? I_RED : I_AMBER);
-        cv_rect(10, 31, 220, 1, I_DARK);
-    } else voice_line(20, VOICE_PG[pg]);
+        ts(12, 21, page[SEC_GLO] % 2u ? "KITS" : "GLOBAL", I_WHITE);
+        ts(228 - text_w(&FONT_S, b), 21, b, cpu_pct > 70u ? I_RED : I_AMBER);
+        cv_rect(10, 38, 220, 1, I_DARK);
+    } else voice_line(21, VOICE_PG[pg]);
     for (k = 0; k < 4u; k++) {
         pval_t v = held_step >= 0 ? step_knob(k, (uint32_t)held_step) : knob(k);
-        int32_t cx = 36 + (int32_t)k * 56, frac;
+        int32_t cx = 30 + (int32_t)k * 60, frac;
         uint16_t c = held_step >= 0 ? I_AMBER : I_WHITE;
         if (!v.p) continue;
         if (held_step >= 0 && voice_knob_page() && step_tmp == NOLOCK) c = I_GREY;
         frac = v.max > v.min ? ((int32_t)*v.p - v.min) * 32 / (v.max - v.min) : 0;
-        knob_draw(cx, 58, 15, frac < 0 ? 0 : frac > 32 ? 32 : frac, c);
+        knob_draw(cx, 58, 13, frac < 0 ? 0 : frac > 32 ? 32 : frac, c);
         fmt_val(&v, b);
-        t5c(cx, 81, v.name, I_GREY);
-        t5c(cx, 91, b, c);
+        tsc(cx, 77, v.name, I_GREY);
+        tsc(cx, 93, b, c);
     }
-    if (section == SEC_VOICE) {                 /* the other page's knobs, small */
+    if (section == SEC_VOICE) {                 /* the other page's knobs, as bars under the knobs */
         uint32_t o = pg == 0u ? 4u : 0u;
-        t5(12, 105, pg == 0u ? "OUT" : "SND", I_GREY);
-        for (k = 0; k < 4u; k++) {
-            int32_t x = 40 + (int32_t)k * 48;
-            t5(x, 103, OTHER[o ? 0 : 1][k], I_GREY);
-            hbar(x, 112, 40, V[sel_trk].q[o + k], I_WHITE);
-        }
-    } else {
-        t5(12, 105, "CPU", I_GREY);
-        hbar(40, 105, 184, cpu_pct > 100u ? 127u : cpu_pct * 127u / 100u, cpu_pct > 70u ? I_RED : I_WHITE);
-    }
+        for (k = 0; k < 4u; k++) hbar(8 + (int32_t)k * 60, 112, 44, V[sel_trk].q[o + k], I_GREY);
+    } else hbar(10, 112, 220, cpu_pct > 100u ? 127u : cpu_pct * 127u / 100u, cpu_pct > 70u ? I_RED : I_GREY);
     cv_rect(10, 121, 220, 1, I_DARK);
     grid(GRID_Y, GRID_H, GRID_P);
-    loop_line(180);
+    loop_line(175);
     meters_row(196);
+    if (section == SEC_VOICE) t5(12, 212, page[SEC_VOICE] % 4u == 0u ? "BARS: CUT DRV SND LVL" : "BARS: TUN DEC P1 P2", I_DARK);
 }
 
 static void view_telemetry(void)
 {
     static const char *const BN[4] = {"DEC", "CUT", "DRV", "SND"};
     static const uint8_t BI[4] = {VP_DECAY, VP_CUT, VP_DRIVE, VP_SEND};
+    static const char *const SEQ_TAB[3] = {"LOOP", "FEEL", "TEMPO"};
     uint32_t t, i, w = scope_w;
     for (t = 0; t < NTRK; t++) {
         int32_t x = 12 + (int32_t)t * 55, s = t == sel_trk;
         uint32_t e = engine_of(t, P.vp[t]);
-        box(x, 18, 51, 104, s ? I_ORANGE : I_DARK);
-        cv_rect(x, 18, 51, 11, s ? I_ORANGE : I_DARK);
-        t5(x + 3, 20, TRK_NAME[t], s ? C_BLACK : I_WHITE);
-        { char a[8]; uint32_t n; const char *src = ALGO_NAME[e]; for (n = 0; n < 4u && src[n]; n++) a[n] = src[n]; a[n] = 0; t5(x + 22, 20, a, s ? C_BLACK : I_GREY); }
-        cv_rect(x + 3, 32, 45, 27, I_PANEL);
-        cv_rect(x + 3, 45, 45, 1, I_DARK);
+        box(x, 20, 51, 102, s ? I_ORANGE : I_DARK);
+        cv_rect(x, 20, 51, 17, s ? I_ORANGE : I_DARK);
+        ts(x + 3, 21, TRK_NAME[t], s ? C_BLACK : I_WHITE);
+        { char a[8]; uint32_t n; const char *src = ALGO_NAME[e]; for (n = 0; n < 3u && src[n]; n++) a[n] = src[n]; a[n] = 0; t5(x + 26, 26, a, s ? C_BLACK : I_GREY); }
+        cv_rect(x + 3, 40, 45, 25, I_PANEL);
+        cv_rect(x + 3, 52, 45, 1, I_DARK);
         for (i = 0; i < SCOPE_N - 3u; i++) {  /* the oldest on the left */
-            int32_t v = scope[t][(w + 4u + i) % SCOPE_N], hgt = v * 13 / 32767;
-            if (hgt > 13) hgt = 13;
-            if (hgt < -13) hgt = -13;
-            if (hgt > 0) cv_rect(x + 3 + (int32_t)i, 45 - hgt, 1, hgt, I_WHITE);
-            else if (hgt < 0) cv_rect(x + 3 + (int32_t)i, 46, 1, -hgt, I_WHITE);
+            int32_t v = scope[t][(w + 4u + i) % SCOPE_N], hgt = v * 12 / 32767;
+            if (hgt > 12) hgt = 12;
+            if (hgt < -12) hgt = -12;
+            if (hgt > 0) cv_rect(x + 3 + (int32_t)i, 52 - hgt, 1, hgt, I_WHITE);
+            else if (hgt < 0) cv_rect(x + 3 + (int32_t)i, 53, 1, -hgt, I_WHITE);
         }
-        meter(x + 4, 113, 10, vpeak[t] * 2, 1);
+        meter(x + 4, 114, 9, vpeak[t] * 2, 1);
         for (i = 0; i < 4u; i++) {
-            t5(x + 17, 64 + (int32_t)i * 14, BN[i], I_GREY);
-            hbar(x + 17, 72 + (int32_t)i * 14, 31, P.vp[t][BI[i]], s ? I_ORANGE : I_WHITE);
+            t5(x + 17, 68 + (int32_t)i * 13, BN[i], I_GREY);
+            hbar(x + 17, 76 + (int32_t)i * 13, 31, P.vp[t][BI[i]], s ? I_ORANGE : I_WHITE);
         }
     }
     grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
-    cells(177);
-    tabs(199, SEQ_PG, 3, page[SEC_SEQ] % 3u);
-    {
-        char a[40], *d = put_s(a, "STEP ");
-        d = put_u(d, ui_pos[sel_trk] + 1u); d = put_s(d, "/16  BAR "); d = put_u(d, gstep / 16u + 1u);
-        d = put_s(d, "  CPU "); d = put_u(d, cpu_pct); put_s(d, "%");
-        cv_rect(10, 211, 220, 1, I_DARK);
-        t5(12, 216, a, I_GREY);
-        meter(186, 215, 8, out_peak, 0);
-    }
+    cells(176);
+    tabs(213, SEQ_TAB, 3, page[SEC_SEQ] % 3u);
 }
 
 static void sbox(int32_t x, int32_t y, int32_t w, const char *name, const char *val, int lit)
 {
-    cv_rect(x, y, w, 22, lit ? RGB(60, 40, 6) : I_PANEL);
-    box(x, y, w, 22, lit ? I_AMBER : I_WHITE);
+    cv_rect(x, y, w, 28, lit ? RGB(60, 40, 6) : I_PANEL);
+    box(x, y, w, 28, lit ? I_AMBER : I_WHITE);
     t5(x + 3, y + 3, name, lit ? I_AMBER : I_WHITE);
-    if (val) t5(x + 3, y + 12, val, I_AMBER);
+    if (val) ts(x + 3, y + 11, val, lit ? I_AMBER : I_WHITE);
 }
 static void view_signal(void)
 {
+    static const char *const FX_TAB[5] = {"DLY", "MOD", "COMP", "MST", "LFO"};
     uint32_t t, pg = page[SEC_FX] % 5u;
     char a[24], *d;
     for (t = 0; t < NTRK; t++) {
-        int32_t y = 20 + (int32_t)t * 25, live = trk_live(t), pk = vpeak[t];
+        int32_t y = 21 + (int32_t)t * 25, live = trk_live(t), pk = vpeak[t];
         uint32_t e = engine_of(t, P.vp[t]);
         uint16_t c = live ? I_WHITE : I_GREY;
-        cv_rect(12, y, 44, 20, pk > 3000 ? col_scale(I_ORANGE, pk > 20000 ? 60u : pk > 8000 ? 40u : 22u) : I_PANEL);
-        box(12, y, 44, 20, t == sel_trk ? I_ORANGE : c);
-        t5(15, y + 3, TRK_NAME[t], t == sel_trk ? I_ORANGE : c);
-        { char n[8]; uint32_t i; const char *src = ALGO_NAME[e]; for (i = 0; i < 6u && src[i]; i++) n[i] = src[i]; n[i] = 0; t5(15, y + 11, n, I_GREY); }
-        cv_rect(56, y + 10, 8, 1, c);
-        box(64, y + 4, 17, 13, I_GREY);
-        t5(66, y + 7, L_VCF[P.vp[t][VP_VCF] % 3u], I_GREY);
-        cv_rect(81, y + 10, 15, 1, c);
-        if (P.vp[t][VP_SEND]) cv_rect(89, y + 10, 1, 1, I_AMBER);
+        cv_rect(12, y, 52, 21, pk > 3000 ? col_scale(I_ORANGE, pk > 20000 ? 60u : pk > 8000 ? 40u : 22u) : I_PANEL);
+        box(12, y, 52, 21, t == sel_trk ? I_ORANGE : c);
+        ts(15, y + 3, TRK_NAME[t], t == sel_trk ? I_ORANGE : c);
+        { char n[8]; uint32_t i; const char *src = ALGO_NAME[e]; for (i = 0; i < 4u && src[i]; i++) n[i] = src[i]; n[i] = 0; t5(37, y + 8, n, I_GREY); }
+        cv_rect(64, y + 10, 4, 1, c);
+        box(68, y + 4, 17, 13, I_GREY);
+        t5(70, y + 7, L_VCF[P.vp[t][VP_VCF] % 3u], I_GREY);
+        cv_rect(85, y + 10, 15, 1, c);
+        if (P.vp[t][VP_SEND]) cv_rect(92, y + 10, 1, 1, I_AMBER);
     }
-    cv_rect(96, 30, 1, 76, I_WHITE);                    /* the bus */
-    cv_rect(89, 30, 1, 93, I_DARK);                     /* the send */
-    cv_rect(89, 122, 21, 1, I_DARK);
-    t5(60, 116, "SEND", I_GREY);
-    cv_rect(96, 41, 14, 1, I_WHITE);
-    d = put_u(a, P.fx[FX_MDRIVE]);
-    sbox(110, 30, 50, "DRIVE", a, pg == 3u);
-    cv_rect(135, 52, 1, 14, I_WHITE);
-    d = put_s(a, "GR "); d = put_u(d, (uint32_t)(32767 - D.cgain) * 100u / 32767u); put_s(d, "%");
-    sbox(110, 66, 50, "COMP", a, pg == 2u);
-    cv_rect(160, 77, 12, 1, I_WHITE);
+    cv_rect(100, 31, 1, 76, I_WHITE);                   /* the bus */
+    cv_rect(92, 31, 1, 90, I_DARK);                     /* the send */
+    cv_rect(92, 120, 18, 1, I_DARK);
+    cv_rect(100, 35, 10, 1, I_WHITE);
+    put_u(a, P.fx[FX_MDRIVE]);
+    sbox(110, 21, 52, "DRIVE", a, pg == 3u);
+    cv_rect(136, 49, 1, 8, I_WHITE);
+    d = put_s(a, "-"); d = put_u(d, (uint32_t)(32767 - D.cgain) * 100u / 32767u); put_s(d, "%");
+    sbox(110, 57, 52, "COMP GR", a, pg == 2u);
+    cv_rect(162, 70, 8, 1, I_WHITE);
     put_u(a, P.fx[FX_VOL]);
-    sbox(172, 66, 46, "OUT", a, pg == 3u);
-    meter(223, 87, 4, out_peak, 1);
+    sbox(170, 57, 48, "OUT", a, pg == 3u);
+    meter(224, 84, 4, out_peak, 1);
     { pval_t v = pv(&P.fx[FX_DTIME], "", 0, 127, F_DTIME, 0); fmt_val(&v, a); }
-    sbox(110, 100, 50, "DELAY", a, pg <= 1u);
-    cv_rect(96, 106, 1, 5, I_GREY);
-    cv_rect(96, 111, 14, 1, I_GREY);                    /* the return */
-    d = put_s(a, "FB "); put_u(d, P.fx[FX_DFB] * 100u / 127u);
-    t5(172, 91, a, I_GREY);
-    sbox(172, 100, 46, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
+    sbox(110, 93, 60, "DELAY", a, pg <= 1u);
+    cv_rect(100, 106, 10, 1, I_GREY);                   /* the return */
+    sbox(174, 93, 44, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
     grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
-    cells(177);
-    tabs(199, FX_PG, 5, pg);
-    meters_row(211);
+    cells(176);
+    tabs(213, FX_TAB, 5, pg);
 }
 
 static void draw_screen(void)
@@ -803,11 +818,82 @@ static void kit_load(void)
 {
     static ukit_t u;
     char m[24];
-    memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1;
+    memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1; rnd_prev_ok = 0;
     if (kit_sel < NKIT) { kit_apply(&P, kit_sel); kit_cur = kit_sel; put_s(put_s(m, "KIT "), KITS[kit_sel].name); say(m); return; }
     if (blob_load(kit_sel - NKIT, &u, sizeof u) || u.magic != KIT_MAGIC) { say("EMPTY KIT"); return; }
     memcpy(P.vp, u.vp, sizeof u.vp); memcpy(P.ldep, u.ldep, sizeof u.ldep); memcpy(P.fx, u.fx, sizeof u.fx);
     put_u(put_s(m, "LOADED USER "), kit_sel - NKIT + 1u); say(m);
+}
+
+/* SEL + ARP: RANDOM ALL. Every voice (algorithm, mode, filter, the eight knobs, an LFO target), the whole master
+ * section and the LFO, each track's feel and loop, and a new pattern in the one being edited, in ranges that stay
+ * drum-like (V1 low, V3 snappy, V4 high, few drones). SEL + GLO right after swaps back to what was there. */
+typedef struct { uint8_t vp[NTRK][NVP], ldep[NTRK][NKNOB], fx[NFX]; uint8_t start[NTRK], len[NTRK], clk[NTRK], dir[NTRK], shuf[NTRK], groove[NTRK]; pattern_t pat; uint8_t which; } snap_t;
+static snap_t rnd_prev;
+static uint32_t r_state = 0x9E3779B9u;
+static uint32_t r_next(void) { r_state ^= r_state << 13; r_state ^= r_state >> 17; r_state ^= r_state << 5; return r_state; }
+static uint8_t rr(uint32_t lo, uint32_t hi) { return (uint8_t)(lo + r_next() % (hi - lo + 1u)); }
+static int chance(uint32_t pct) { return r_next() % 100u < pct; }
+static void snap_take(snap_t *z)
+{
+    memcpy(z->vp, P.vp, sizeof z->vp); memcpy(z->ldep, P.ldep, sizeof z->ldep); memcpy(z->fx, P.fx, sizeof z->fx);
+    memcpy(z->start, P.start, NTRK); memcpy(z->len, P.len, NTRK); memcpy(z->clk, P.clk, NTRK);
+    memcpy(z->dir, P.dir, NTRK); memcpy(z->shuf, P.shuf, NTRK); memcpy(z->groove, P.groove, NTRK);
+    z->pat = P.pat[edit_pat]; z->which = edit_pat;
+}
+static void snap_put(const snap_t *z)
+{
+    memcpy(P.vp, z->vp, sizeof z->vp); memcpy(P.ldep, z->ldep, sizeof z->ldep); memcpy(P.fx, z->fx, sizeof z->fx);
+    memcpy(P.start, z->start, NTRK); memcpy(P.len, z->len, NTRK); memcpy(P.clk, z->clk, NTRK);
+    memcpy(P.dir, z->dir, NTRK); memcpy(P.shuf, z->shuf, NTRK); memcpy(P.groove, z->groove, NTRK);
+    P.pat[z->which % NPAT] = z->pat;
+}
+static void random_all(void)
+{
+    static const uint8_t TUNE[NTRK][2] = {{20, 50}, {36, 90}, {44, 90}, {56, 120}};
+    pattern_t *pt = &P.pat[edit_pat];
+    uint32_t t, s, k;
+    r_state ^= fm1_ms * 2654435761u + 1u;
+    snap_take(&rnd_prev); rnd_prev_ok = 1;
+    for (t = 0; t < NTRK; t++) {
+        uint8_t *q = P.vp[t];
+        q[VP_ALGO] = rr(0, 2); q[VP_MODE] = rr(0, 2);
+        q[VP_VCF] = t == 0u ? VCF_LP : t == 3u ? (chance(70) ? VCF_HP : VCF_BP) : (uint8_t)(chance(60) ? VCF_LP : chance(50) ? VCF_BP : VCF_HP);
+        q[VP_TUNE] = rr(TUNE[t][0], TUNE[t][1]);
+        q[VP_DECAY] = t == 1u && chance(8) ? 127 : rr(t == 3u ? 20 : 30, t == 0u ? 80 : 70);
+        q[VP_P1] = rr(0, 127); q[VP_P2] = rr(0, 127);
+        q[VP_CUT] = q[VP_VCF] == VCF_LP ? rr(70, 127) : q[VP_VCF] == VCF_BP ? rr(40, 110) : rr(20, 90);
+        q[VP_DRIVE] = chance(60) ? rr(0, 50) : rr(50, 110);
+        q[VP_SEND] = t == 0u ? rr(0, 20) : rr(0, 80);
+        q[VP_LEVEL] = t == 0u ? rr(108, 124) : rr(84, 108);
+        for (k = 0; k < NKNOB; k++) P.ldep[t][k] = LDEP_0;
+        if (chance(50)) P.ldep[t][rr(0, NKNOB - 1)] = (uint8_t)(chance(50) ? rr(74, 110) : rr(20, 54));
+        P.start[t] = 0;
+        P.len[t] = (t == 1u || t == 3u) && chance(25) ? rr(10, 15) : 16;
+        P.clk[t] = chance(85) ? CLK_X1 : (uint8_t)(chance(50) ? CLK_X1 + 2 : CLK_X1 - 2);
+        P.dir[t] = chance(88) ? DIR_FWD : rr(1, 3);
+        P.shuf[t] = chance(60) ? 0 : rr(1, 8);
+        P.groove[t] = chance(60) ? 0 : rr(1, 4);
+    }
+    P.clk[0] = CLK_X1; P.dir[0] = DIR_FWD;      /* (the kick keeps the time) */
+    /* the master section and the LFO (VOLUME stays) */
+    P.fx[FX_DTIME] = rr(10, 120); P.fx[FX_DFB] = rr(10, 80); P.fx[FX_DRANGE] = (uint8_t)chance(75); P.fx[FX_DTONE] = rr(0, 1);
+    P.fx[FX_DRATE] = rr(0, 127); P.fx[FX_DDEPTH] = chance(50) ? rr(0, 20) : rr(20, 90); P.fx[FX_DRET] = rr(30, 100);
+    P.fx[FX_CTHR] = rr(30, 110); P.fx[FX_CAMT] = rr(20, 120); P.fx[FX_CREL] = rr(20, 110); P.fx[FX_CGAIN] = rr(20, 80);
+    P.fx[FX_MDRIVE] = chance(50) ? rr(0, 30) : rr(30, 90);
+    P.fx[FX_LSHAPE] = rr(0, NLS - 1); P.fx[FX_LRATE] = rr(0, 127); P.fx[FX_LSYNC] = (uint8_t)chance(60); P.fx[FX_LLEVEL] = rr(40, 127);
+    /* the pattern: a kick on the downbeats and more, a backbeat with ghosts, scattered mids, busy metal */
+    memset(pt->lock, NOLOCK, sizeof pt->lock);
+    memset(pt->xstep, 0, sizeof pt->xstep);
+    for (s = 0; s < NSTEP; s++) {
+        pt->step[0][s] = (uint8_t)((s % 8u == 0u || (s % 4u == 0u && chance(60)) || chance(12)) ? ST_ON | (s == 0u ? ST_ACC : 0u) : 0u);
+        pt->step[1][s] = (uint8_t)(chance(s & 1u ? 30 : 15) ? ST_ON | (chance(20) ? ST_ACC : 0u) : 0u);
+        pt->step[2][s] = (uint8_t)((s == 4u || s == 12u) ? ST_ON | ST_ACC : chance(10) ? ST_ON : 0u);
+        pt->step[3][s] = (uint8_t)(chance(s & 1u ? 55 : 80) ? ST_ON | (s % 4u == 2u && chance(60) ? ST_ACC : 0u) : 0u);
+    }
+    for (k = 0; k < 3u; k++) { t = chance(50) ? 3u : rr(1, 2); s = rr(0, 15); if (pt->step[t][s]) pt->xstep[t][s] = (uint8_t)(pt->xstep[t][s] | rr(1, 3)); }
+    for (k = 0; k < 2u; k++) { t = rr(1, 3); s = rr(0, 15); if (pt->step[t][s]) pt->xstep[t][s] = (uint8_t)((pt->xstep[t][s] & 7u) | rr(1, NCOND - 1) << 3); }
+    say("RANDOM ALL");
 }
 
 /* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive), again while they are
@@ -1001,11 +1087,11 @@ static void app_main(void)
             if (back && playing) { play_req = 1; say("RESET"); }   /* SEL + PLAY: back to the start, playing on */
             else if (playing) { stop_req = 1; rec_on = 0; } else play_req = 1;
         }
-        if (b & (1u << BTN_ARP)) tap_tempo();
+        if (b & (1u << BTN_ARP)) { if (back) random_all(); else tap_tempo(); }
         if (b & (1u << BTN_HOME)) {
             if (back) {                         /* SEL + HOME: the next kit (the voices before kept for SEL + GLO) */
                 char m[24];
-                memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1;
+                memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1; rnd_prev_ok = 0;
                 kit_cur = (uint8_t)((kit_cur + 1u) % NKIT);
                 kit_apply(&P, kit_cur);
                 put_s(put_s(m, "KIT "), KITS[kit_cur].name); say(m);
@@ -1015,7 +1101,11 @@ static void app_main(void)
         if (b & (1u << BTN_FX)) { if (back) fx_all_off(); else section_button(SEC_FX, 0); }
         if (b & (1u << BTN_SEQ)) section_button(SEC_SEQ, back);
         if (b & (1u << BTN_GLO)) {
-            if (back && kit_prev_ok) {          /* SEL + GLO: the voices before the last kit (again: back) */
+            if (back && rnd_prev_ok) {          /* SEL + GLO after a RANDOM ALL: what was there (again: the random) */
+                static snap_t cur;
+                snap_take(&cur); snap_put(&rnd_prev); rnd_prev = cur;
+                say("RANDOM SWAPPED");
+            } else if (back && kit_prev_ok) {   /* SEL + GLO: the voices before the last kit (again: back) */
                 uint8_t t[NTRK][NVP];
                 memcpy(t, P.vp, sizeof t); memcpy(P.vp, kit_prev_vp, sizeof t); memcpy(kit_prev_vp, t, sizeof t);
                 say("KIT SWAPPED");

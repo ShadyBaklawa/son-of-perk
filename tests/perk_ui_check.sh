@@ -71,5 +71,8 @@ c = shot(4100)
 check("step copy: hold step 1, press step 2: both on", on(c, 1, 0) and on(c, 1, 1) and n_on(c, 1) == 2, n_on(c, 1))
 check("SEL + K1 on SOUND: ALL VOICES", top_msg(shot(4450)) > 30, top_msg(shot(4450)))
 check("KIT page, USER 1, SAVE: saved", top_msg(shot(4750)) > 30 and "blob 0" in log, "blob 0" in log)
+r = shot(4900)
+check("SEL + ARP: RANDOM ALL on top, a kick on step 1", top_msg(r) > 30 and on(r, 0, 0), top_msg(r))
+check("SEL + GLO right after: swapped back (a message)", top_msg(shot(5100)) > 30, top_msg(shot(5100)))
 sys.exit(0 if ok else 1)
 PY

@@ -15,7 +15,11 @@ static struct {
     int32_t t_q8, lp, hp;                       /* the read time now (frames Q8, gliding); the loop's tone filters */
     int32_t cenv, cgain;                        /* compressor: the level it follows, the gain now (Q15) */
 } D = {.cgain = 32767};
+/* the output: VOLUME (64 = x1, 127 = ~x4, as KALK's GAIN: the FM-1 needs it at drum crest factors), then a peak
+ * limiter (instant, ~12 ms back) to 1.35x and the soft clip, which rounds that into full scale */
+#define LIM_CEIL 44000
 static volatile int32_t out_peak;               /* the screen: the master output's peak, falling slowly */
+static int32_t lim_env = LIM_CEIL;              /* the output limiter: the level it follows (instant up, ~12 ms down) */
 
 static uint32_t dl_target_q8(void)              /* frames, Q8 */
 {
@@ -41,7 +45,7 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
     int32_t make = 32767 + (int32_t)P.fx[FX_CGAIN] * 520;   /* up to ~3x */
     uint32_t md = P.fx[FX_MDRIVE];
     int32_t mdg = 256 + (int32_t)(md * md * 10u * 256u / 16129u);
-    int32_t vol = (int32_t)((uint32_t)P.fx[FX_VOL] * P.fx[FX_VOL] * 32767u / 16129u);
+    int32_t vol = (int32_t)((uint32_t)P.fx[FX_VOL] * P.fx[FX_VOL]);   /* Q12 */
     int32_t want = 32767;
 
     for (i = 0; i < n; i++) {
@@ -86,7 +90,14 @@ static void fx_render(int32_t *mix, const int32_t *send, int32_t *out, uint32_t 
             x = MUL15(x, D.cgain);
             x = (int32_t)(((int64_t)x * make) >> 15);
         }
-        x = limit15(MUL15(x, vol));
+        x = (int32_t)(((int64_t)x * vol) >> 12);
+        {
+            int32_t ax = x < 0 ? -x : x;
+            if (ax > lim_env) lim_env = ax;
+            else if (lim_env > LIM_CEIL) lim_env -= (lim_env >> 9) + 1;
+            if (lim_env > LIM_CEIL) x = (int32_t)(((int64_t)x * ((LIM_CEIL << 15) / lim_env)) >> 15);
+        }
+        x = soft15(x);
         if ((x < 0 ? -x : x) > opk) opk = x < 0 ? -x : x;
         out[2u * i] = x;
         out[2u * i + 1u] = x;

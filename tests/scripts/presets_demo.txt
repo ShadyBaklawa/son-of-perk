@@ -1,0 +1,54 @@
+# Son of Perk: the 8 new factory presets (TOXIC .. FURNACE), then four RANDOM ALLs; 4 s each
+100 btn 7
+150 btn 7
+200 enc 2 8
+250 btndown 3
+270 btn 9
+290 btnup 3
+400 btn 12
+4400 enc 2 1
+4420 btndown 3
+4440 btn 9
+4460 btnup 3
+8400 enc 2 1
+8420 btndown 3
+8440 btn 9
+8460 btnup 3
+12400 enc 2 1
+12420 btndown 3
+12440 btn 9
+12460 btnup 3
+16400 enc 2 1
+16420 btndown 3
+16440 btn 9
+16460 btnup 3
+20400 enc 2 1
+20420 btndown 3
+20440 btn 9
+20460 btnup 3
+24400 enc 2 1
+24420 btndown 3
+24440 btn 9
+24460 btnup 3
+28400 enc 2 1
+28420 btndown 3
+28440 btn 9
+28460 btnup 3
+32400 btndown 3
+32420 btn 10
+32440 btnup 3
+32700 shot
+36400 btndown 3
+36420 btn 10
+36440 btnup 3
+36700 shot
+40400 btndown 3
+40420 btn 10
+40440 btnup 3
+40700 shot
+44400 btndown 3
+44420 btn 10
+44440 btnup 3
+44700 shot
+48400 btn 12
+48600 end

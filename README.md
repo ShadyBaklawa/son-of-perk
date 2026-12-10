@@ -36,7 +36,7 @@ The **ALGORITHM** knob steps through a voice's nine sounds (3 algorithms × 3 mo
 - **DELAY:** a bucket-brigade-style echo, fed by each voice's SEND. TIME, FDBK (it can run away, softly), RANGE (SHORT 1–60 ms for chorus and flange, LONG 40 ms–1 s), TONE (dark / bright). The time glides when you turn it.
 - **DELAY MOD:** its own sine LFO on the time (RATE, DEPTH), and LEVEL, the delay's return.
 - **COMP:** THRESH, AMOUNT (0 is off), RELEASE, GAIN.
-- **MASTER:** DRIVE and VOLUME.
+- **MASTER:** DRIVE and VOLUME (64 = x1, up to x4, then a peak limiter and a soft clip: loud without clipping hard).
 - **LFO:** one for all voices. SHAPE (sine, ramp, triangle, pulse, double-decay saw, saw, random), RATE (0.1–20 Hz, or
   1/8 bar … 8 bars when synced), SYNC, LEVEL. Each voice picks the knob it moves and how much on its LFO page.
 - **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive); again: back as they were.
@@ -71,7 +71,10 @@ sets how far the LFO moves it, up or down (DEPTH); every one of the eight knobs 
 
 ## Kits
 
-Eight built-in kits: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE, and eight user kits. **SEL + HOME** loads
+Sixteen factory presets: the kits STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN, DRONE, and the full presets
+TOXIC, RUST, SIGNAL, MOTOR, HOLLOW, ACID, VOID, FURNACE (these set the delay, compressor, drive and LFO too); and eight
+user kits. **SEL + ARP** is RANDOM ALL: every voice, the master section, the LFO, each track's feel and a new pattern
+in the one being edited; **SEL + GLO** right after swaps back (and again to the random). **SEL + HOME** loads
 the next built-in kit into the four voices (the pattern stays); **SEL + GLO** swaps back to the voices before. On GLO's
 KIT page, K1 picks a kit: SAVE keeps the four voices, their LFO depths and the master section as the user kit picked,
 SEL + SAVE loads the kit picked. Each empty project slot starts with its own kit.
@@ -107,7 +110,7 @@ condition, an amber corner a lock.
 | SAVE · SEL + SAVE | save to the slot · load it (stopped) |
 | ENV · LFO | mute · solo the selected track |
 | OCT− / OCT+ | previous / next track (with SEL held: nudge the tempo) |
-| ARP | tap tempo |
+| ARP | tap tempo (SEL + ARP: RANDOM ALL) |
 | SEL + a knob | on a voice page: the same change on all four voices |
 
 **MIDI:** notes 36–39 play V1–V4 (and GM 35, 40, 42, 44 and 46 do too); the velocity sets the level. CC 16–23 are V1's eight knobs (TUNE … LEVEL), 24–31 V2's, 32–39 V3's, 40–47 V4's. The

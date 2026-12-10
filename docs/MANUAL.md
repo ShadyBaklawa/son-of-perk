@@ -45,7 +45,7 @@ with a 4-track step sequencer. Every sound is synthesised in real time; there ar
 | ENV | Mute the selected track. |
 | LFO (button) | Solo the selected track. |
 | OCT− / OCT+ | The previous / next track. With SEL held: nudge the tempo 4 % slower / faster. |
-| ARP | Tap tempo. |
+| ARP | Tap tempo. **SEL + ARP**: RANDOM ALL (see section 8). |
 
 ---
 
@@ -81,7 +81,7 @@ Each of the four voices has **the same eight knobs** on two pages:
 | DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s) | TONE (DARK / BRIGHT) |
 | DELAY MOD | RATE | DEPTH | LEVEL (the delay's return) | |
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
-| MASTER | DRIVE | VOLUME | | |
+| MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | | |
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
 
 - **The delay** is a bucket-brigade-style echo. Its time glides when you turn it. Feedback can run away, softly.
@@ -152,8 +152,14 @@ Press **REC** to start recording. If the sequencer is stopped, it starts too.
 
 ## 8. Kits and projects
 
-- There are **8 built-in kits**: STORM, DUST, IRON, RUBBER, GLASS, DEEP, BROKEN and DRONE. **SEL + HOME** loads the
-  next one into the four voices; the pattern stays. **SEL + GLO** swaps back to the voices you had before.
+- There are **16 factory presets**. The first 8 are kits (four voices and the delay): STORM, DUST, IRON, RUBBER, GLASS,
+  DEEP, BROKEN and DRONE. The next 8 are full presets that also set the delay, compressor, drive and LFO: TOXIC, RUST,
+  SIGNAL, MOTOR, HOLLOW, ACID, VOID and FURNACE. **SEL + HOME** loads the next one; the pattern stays. **SEL + GLO**
+  swaps back to the voices you had before. All 16 are also on GLO's KIT page.
+- **RANDOM ALL (SEL + ARP)** randomises everything at once: every voice (algorithm, mode, filter, all eight knobs, an
+  LFO target), the delay, compressor, drive and LFO, each track's shuffle, groove, length, clock and direction, and a
+  new pattern in the pattern you're editing. The ranges keep it drum-like. VOLUME and the tempo stay. **SEL + GLO**
+  right after swaps back to what you had; press it again to get the random one back.
 - There are **8 user kits**. On GLO's KIT page, K1 picks a kit. **SAVE** stores the four voices, their LFO depths and
   the master section as the user kit you picked. **SEL + SAVE** loads the kit you picked.
 - There are **8 project slots**. Pick one with **PRESETS**, then **SAVE** (stopped) or **SEL + SAVE** to load. An

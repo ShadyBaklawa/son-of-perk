@@ -1,4 +1,5 @@
-# Son of Perk's panel, part 2: MIDI clock out, tap tempo, live recording, banks, step copy, SEL + knob, user kits
+# Son of Perk's panel, part 2: MIDI clock out, tap tempo, live recording, banks, step copy, SEL + knob, user kits,
+# RANDOM ALL (SEL + ARP) and its swap back (SEL + GLO)
 200 btn 7
 300 enc 4 2
 400 btn 12
@@ -31,7 +32,15 @@
 4450 shot
 4500 btn 7
 4550 btn 7
-4600 enc 2 8
+4600 enc 2 16
 4700 btn 9
 4750 shot
-4900 end
+4800 btndown 3
+4820 btn 10
+4840 btnup 3
+4900 shot
+5000 btndown 3
+5020 btn 7
+5040 btnup 3
+5100 shot
+5200 end
