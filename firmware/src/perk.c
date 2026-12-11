@@ -34,6 +34,7 @@ static project_t P;
 #include "perk_voice.c"
 #include "perk_seq.c"
 #include "perk_bit.c"
+#include "perk_clear.c"
 #include "perk_fx.c"
 
 #define BLK 32u
@@ -373,6 +374,7 @@ static pval_t knob(uint32_t k)
         case 3:
             if (k == 0) return pv(&P.fx[FX_MDRIVE], "DRIVE", 0, 127, F_NUM, 0);
             if (k == 1) return pv(&P.fx[FX_VOL], "VOLUME", 0, 127, F_NUM, 0);
+            if (k == 2) return pv(&P.fx[FX_CLEAR], "CLEAR", 0, 127, F_NUM, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
         case 4:
             if (k == 0) return pv(&P.fx[FX_LSHAPE], "SHAPE", 0, NLS - 1, F_LIST, L_LSHAPE);
@@ -873,6 +875,23 @@ static void bit_panel(void)
     }
     t5(12, 165, "WHITE KEYS: THE BITS", I_GREY);
 }
+/* the MST page: CLEAR's 12 bands, each one's gain now (up: lifted, down: cut; +-6 dB the whole height) */
+static void clear_panel(void)
+{
+    uint32_t b;
+    char a[24], *d;
+    t5(12, 129, "CLEAR", P.fx[FX_CLEAR] ? I_WHITE : I_GREY);
+    if (!P.fx[FX_CLEAR]) put_s(a, "OFF"); else { d = put_u(a, P.fx[FX_CLEAR] * 100u / 127u); put_s(d, "%"); }
+    t5(48, 129, a, P.fx[FX_CLEAR] ? I_ORANGE : I_GREY);
+    t5(150, 129, "63 HZ .. 11 KHZ", I_GREY);
+    cv_rect(12, 152, 216, 1, I_DARK);
+    for (b = 0; b < NCB; b++) {
+        int32_t xx = 12 + (int32_t)b * 18 + 2, h = P.fx[FX_CLEAR] ? clampi(clear_gain[b] * 18 / 255, -18, 18) : 0;
+        if (h > 0) cv_rect(xx, 152 - h, 14, h, I_WHITE);
+        else if (h < 0) cv_rect(xx, 153, 14, -h, I_ORANGE);
+        else cv_rect(xx, 151, 14, 3, I_GREY);
+    }
+}
 static void view_signal(void)
 {
     static const char *const FX_TAB[5] = {"DLY", "MOD", "COMP", "MST", "LFO"};
@@ -915,7 +934,7 @@ static void view_signal(void)
     sbox(110, 93, 60, "DELAY", a, pg <= 1u);
     cv_rect(100, 106, 10, 1, I_GREY);                   /* the return */
     sbox(174, 93, 44, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
-    if (pg == PG_BIT) bit_panel(); else grid(GRID_Y, GRID_H, GRID_P);
+    if (pg == PG_BIT) bit_panel(); else if (pg == 3u) clear_panel(); else grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
     cells(176);
     if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 5, pg);
@@ -1235,16 +1254,17 @@ static void random_all(void)
     say("RANDOM ALL");
 }
 
-/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive), again while they are
+/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive, BIT, CLEAR), again while they are
  * all still off: back as they were */
-static uint8_t fx_kept[6], fx_kept_ok;
-static uint8_t *const FX_AMT[6] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD]};
+#define NFXAMT 7u
+static uint8_t fx_kept[NFXAMT], fx_kept_ok;
+static uint8_t *const FX_AMT[NFXAMT] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD], &P.fx[FX_CLEAR]};
 static void fx_all_off(void)
 {
     uint32_t i, on = 0;
-    for (i = 0; i < 6u; i++) on |= *FX_AMT[i];
-    if (!on && fx_kept_ok) { for (i = 0; i < 6u; i++) *FX_AMT[i] = fx_kept[i]; fx_kept_ok = 0; say("FX BACK"); }
-    else { for (i = 0; i < 6u; i++) { fx_kept[i] = *FX_AMT[i]; *FX_AMT[i] = 0; } fx_kept_ok = on != 0; say("FX OFF"); }
+    for (i = 0; i < NFXAMT; i++) on |= *FX_AMT[i];
+    if (!on && fx_kept_ok) { for (i = 0; i < NFXAMT; i++) *FX_AMT[i] = fx_kept[i]; fx_kept_ok = 0; say("FX BACK"); }
+    else { for (i = 0; i < NFXAMT; i++) { fx_kept[i] = *FX_AMT[i]; *FX_AMT[i] = 0; } fx_kept_ok = on != 0; say("FX OFF"); }
 }
 
 /* ======================================================================== MIDI, tempo, storage */

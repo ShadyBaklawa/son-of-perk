@@ -12,6 +12,8 @@ run "voices: all 51 sounds (CHORD and DIGI, the bass's 9 too) and a drone sound,
 cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/seq_test tests/seq_test.c
 run "sequencer: ratchets, odds, chances, clocks, directions, the chain, locks, the LFO, the bass's notes and slides" build/host/seq_test
 cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/stereo_test tests/stereo_test.c
+cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/clear_test tests/clear_test.c -lm
+run "CLEAR: off untouched, the bells' gains, a bump cut and a dip lifted, the sides kept, silence and full scale" build/host/clear_test
 run "stereo: PAN, the delay's PING, BIT keeping the sides apart" build/host/stereo_test
 run "the demo: patterns A-D, a knob sweep, the delay, the pages" sh tests/run_host.sh tests/scripts/demo.txt
 run "the sound tour: each voice's 9 sounds from the ALGORITHM knob" sh tests/run_host.sh tests/scripts/tour.txt

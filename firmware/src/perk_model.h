@@ -37,7 +37,7 @@ enum {
     FX_DTIME, FX_DFB, FX_DRANGE, FX_DTONE,      /* delay: time, feedback, SHORT / LONG, DARK / BRIGHT / VINTAGE */
     FX_DRATE, FX_DDEPTH, FX_DRET, FX_DSYNC,     /* its own sine LFO on the time; the return level; its time synced (0: off) */
     FX_CTHR, FX_CAMT, FX_CREL, FX_CGAIN,        /* compressor: threshold, amount, release, make-up gain */
-    FX_MDRIVE, FX_VOL, FX_PAD1, FX_PAD2,        /* master drive, volume */
+    FX_MDRIVE, FX_VOL, FX_CLEAR, FX_PAD2,       /* master drive, volume, CLEAR's amount (1.0; 0 in older saves: off) */
     FX_LSHAPE, FX_LRATE, FX_LSYNC, FX_LLEVEL,   /* the LFO: shape, rate (free) or length (synced), sync, master level */
 };
 /* the BIT effect (perk_bit.c): bits, sample rate, threshold clip, filters, a tuned stutter, its modulation */

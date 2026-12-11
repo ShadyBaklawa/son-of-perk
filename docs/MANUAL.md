@@ -144,7 +144,7 @@ such as the Reaktor ensemble Lazerbass.
 | DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s, PING) | TONE (DARK / BRIGHT / VINTAGE) |
 | DELAY MOD | RATE | DEPTH | LEVEL (the delay's return) | SYNC (OFF, 1/32 … 1/1D) |
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
-| MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | | |
+| MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | CLEAR (0 = off) | |
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
 | BIT … MOD | see BIT below | | | |
 
@@ -160,10 +160,20 @@ such as the Reaktor ensemble Lazerbass.
 - **The LFO** is shared by all four voices. Its shapes are sine, ramp, triangle, pulse, double-decay saw, saw and
   random. RATE runs 0.1–20 Hz free, or 1/8 bar to 8 bars when synced. Each voice picks its own target knob and depth
   on its own LFO page, and all eight knobs can have their own depth.
-- **SEL + FX** turns off the delay, the compressor, the drive and BIT at once. Press it again to bring them back.
+- **CLEAR** (MST page, K3) cleans up the whole mix with one knob. It listens to the mix in 12 bands from 63 Hz to
+  11 kHz, works out the smooth curve the mix would have without its bumps, and as it plays turns down the bands that
+  stick out (mud, boxiness, harsh build-ups, up to -9 dB) and lifts the buried ones (half as keen, up to +4.5 dB,
+  less in the two lowest bands, never where there is almost nothing). The loudness stays about the same, so turn it
+  up and down to compare. It follows the music over about a third of a second, so it doesn't pump with each hit.
+  Below the knobs the MST page shows each band: white bars up are lifts, orange bars down are cuts. 0 is off and
+  costs no CPU. It sits after BIT, before the drive and the compressor; there is no latency.
+
+  <p align="center"><img src="manual/clear.png" width="240" alt="The MST page with CLEAR at 127: the low bands lifted, the mids cut, the top lifted"></p>
+
+- **SEL + FX** turns off the delay, the compressor, the drive, BIT and CLEAR at once. Press it again to bring them back.
 
 The signal flows from the voices (each with its filter, drive and pan) into the delay send; the stereo bus with the
-delay's return goes through BIT, the master drive and the compressor to the output. Both sides get the same
+delay's return goes through BIT, CLEAR, the master drive and the compressor to the output. Both sides get the same
 treatment; the compressor and the limiter follow the louder side.
 
 ### BIT (FX, pages 6–11)

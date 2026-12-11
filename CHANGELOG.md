@@ -5,6 +5,16 @@ its section here at the top of its GitHub release (`tools/release_notes.py`).
 
 0.9 is the first public release. 0.1 to 0.8 were test builds, installed from the test page while it was being made.
 
+## Unreleased
+
+Not tested on hardware yet.
+
+New
+- **CLEAR** (FX > MST, K3): a one-knob mix cleaner on the master bus, after BIT. It listens in 12 bands (63 Hz to
+  11 kHz), cuts what sticks out of the mix's own smooth curve (up to -9 dB) and lifts what is buried (up to +4.5 dB),
+  at about the same loudness. The MST page shows each band. 0 is off; old projects load with it off.
+- SEL + FX turns CLEAR off too.
+
 ## 0.9
 
 **Installs and runs on a real FM-1** (tested by ShadyBaklawa, 2026-12-10).
