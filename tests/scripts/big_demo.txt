@@ -1,5 +1,5 @@
-# Son of Perk 1.0: CLEAR, the one-knob mix cleaner on the MST page. The preset TOXIC plays; CLEAR off for 8 s, full
-# (127) for 8 s, off again, full again: listen for the low mids and the top coming apart
+# Son of Perk 1.0: BIGGER, the one-knob master effect on the MST page. The preset TOXIC plays; BIGGER off for 8 s,
+# full (127) for 8 s, off again, full again: louder, punchier, fatter
 100 btn 7
 150 btn 7
 200 enc 2 8
