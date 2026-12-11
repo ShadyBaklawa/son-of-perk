@@ -18,6 +18,8 @@ manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
 <p align="center"><img src="docs/showcase/sop-live.gif" width="320" alt="Son of Perk's screen while it plays: a voice page, the SEQ scopes and meters, the signal path and the GLO page, ten seconds from the real firmware"></p>
 
+<p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (V1 to V4 and the BS bass), each engine, envelope, filter, drive, level and pan, into the stereo mix; sends to the BBD delay, which returns into the mix; then BIT, master drive, compressor, volume, limiter and soft clip, out to headphones and USB audio" width="900"></p>
+
 ## The idea
 
 Four voices sit side by side, and **every voice has the same eight knobs**:
