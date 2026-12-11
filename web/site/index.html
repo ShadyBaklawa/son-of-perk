@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Son of Perk: drum synth firmware for the M-VAVE FM-1</title>
+<meta name="description" content="Original 4-voice drum synth firmware for the M-VAVE FM-1. Listen to it, then install it from the browser.">
+<style>
+  :root { --off:#0e0e0e; --panel:#161616; --dark:#3c3c3c; --grey:#a0a09b; --white:#e1e1dc;
+          --orange:#ff6e14; --red:#e6281e; --amber:#ffbe28; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--off); color: var(--white);
+         font: 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  img.banner { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+  h2 { font-size: 13px; letter-spacing: .25em; color: var(--orange); text-transform: uppercase;
+       border-bottom: 2px solid var(--dark); padding-bottom: 6px; margin: 40px 0 16px; }
+  p.lead { color: var(--grey); margin: 18px 0; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  a { color: var(--amber); }
+  .btn { display: inline-block; padding: 14px 22px; border: 3px solid var(--orange); color: var(--off);
+         background: var(--orange); text-decoration: none; letter-spacing: .2em; text-transform: uppercase;
+         font-weight: bold; }
+  .btn.ghost { background: transparent; color: var(--orange); }
+  .btn:hover { filter: brightness(1.15); }
+  .track { background: var(--panel); border: 2px solid var(--dark); border-left: 8px solid var(--orange);
+           padding: 14px 16px; margin: 0 0 14px; }
+  .track.red { border-left-color: var(--red); }
+  .track h3 { margin: 0; font-size: 14px; letter-spacing: .2em; text-transform: uppercase; }
+  .track .what { color: var(--grey); font-size: 13px; margin: 2px 0 10px; }
+  .wave { position: relative; cursor: pointer; border: 1px solid var(--dark); }
+  .wave img { width: 100%; height: 72px; display: block; }
+  .wave .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--white); left: 0;
+                box-shadow: 0 0 6px var(--white); }
+  .wave .done { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: rgba(0,0,0,.45); }
+  .ctl { display: flex; gap: 12px; align-items: center; margin-top: 8px; color: var(--grey); font-size: 13px; }
+  .ctl button { background: none; border: 2px solid var(--amber); color: var(--amber); font: inherit;
+                padding: 4px 14px; cursor: pointer; letter-spacing: .15em; }
+  .live { display: block; margin: 0 auto; width: 320px; max-width: 100%; image-rendering: pixelated;
+          border: 2px solid var(--dark); }
+  footer { color: var(--grey); font-size: 12px; margin-top: 48px; border-top: 2px solid var(--dark); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="banner" src="sop-banner.png" alt="SON OF PERK: 4-voice drum synth, M-VAVE FM-1 firmware">
+
+  <p class="lead">Original 4-voice drum synth inspired by the workflow of the Erica Synths Perkons HD-01, with an
+    additive bass, a BBD-style delay and a bit-level destroyer. Free GPL-3.0 firmware for the M-VAVE FM-1. Every
+    sound is synthesised; there are no samples. Not affiliated with or endorsed by Erica Synths.</p>
+
+  <div class="row">
+    <a class="btn" href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest">Install on an FM-1</a>
+    <a class="btn ghost" href="https://github.com/ShadyBaklawa/son-of-perk/blob/main/docs/MANUAL.md">Manual</a>
+    <a class="btn ghost" href="https://github.com/ShadyBaklawa/son-of-perk">Source</a>
+  </div>
+
+  <h2>Listen</h2>
+  <p class="lead" style="margin-top:0">Every sound below is the firmware's own source, run on a computer and recorded
+    as the FM-1 sends it over USB. Nothing added afterwards.</p>
+
+  <div class="track" data-src="audio/demo.mp3">
+    <h3>The demo</h3><div class="what">Patterns A to D, a sweep on V2, the delay fed.</div>
+    <div class="wave"><img src="audio/demo.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track red" data-src="audio/bass_demo.mp3">
+    <h3>The bass</h3><div class="what">BS, the additive bass: a full mix, then solo with LASER and BRIGHT swept, its 8 sounds, ACID with slides.</div>
+    <div class="wave"><img src="audio/bass_demo.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track red" data-src="audio/bit_demo.mp3">
+    <h3>BIT</h3><div class="what">The bit-level destroyer on the demo: bits off, rate, clip, filters, the stutter, the LFO.</div>
+    <div class="wave"><img src="audio/bit_demo.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track" data-src="audio/stereo_demo.mp3">
+    <h3>Stereo</h3><div class="what">Voices panned left and right, the delay in PING. Headphones.</div>
+    <div class="wave"><img src="audio/stereo_demo.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+  <div class="track" data-src="audio/presets_tour.mp3">
+    <h3>16 presets</h3><div class="what">Every factory preset in turn, 3 seconds each: DUST to FURNACE, then STORM.</div>
+    <div class="wave"><img src="audio/presets_tour.png" alt=""><div class="done"></div><div class="head"></div></div>
+    <div class="ctl"><button>PLAY</button><span class="t">0:00</span></div>
+  </div>
+
+  <h2>The screen</h2>
+  <img class="live" src="sop-live.gif" alt="The screen while it plays">
+
+  <h2>Install</h2>
+  <p class="lead" style="margin-top:0">Download <b>son-of-perk-X.Y-installer.html</b> from the
+    <a href="https://github.com/ShadyBaklawa/son-of-perk/releases/latest">latest release</a>, open it in Chrome or
+    Edge, connect the FM-1 by USB and press Install. Back to stock: M-VAVE's V15 installer, or hold OCT− at power-on
+    for USB rescue. The newest test build (from <code>main</code>, not a release) is at <a href="test/">test/</a>.</p>
+
+  <footer>Son of Perk · GPL-3.0 · identity FM-1_847 · built on Dinghy, Felucca and SLOOP · Perkons and Erica Synths
+    are their owners' trademarks, named only to describe what inspired it.</footer>
+</div>
+<script>
+  let playing = null;
+  const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  document.querySelectorAll(".track").forEach(tr => {
+    const a = new Audio(tr.dataset.src); a.preload = "none";
+    const btn = tr.querySelector("button"), head = tr.querySelector(".head"),
+          done = tr.querySelector(".done"), t = tr.querySelector(".t"), wave = tr.querySelector(".wave");
+    const draw = () => {
+      const f = a.duration ? a.currentTime / a.duration : 0;
+      head.style.left = done.style.width = (f * 100) + "%";
+      t.textContent = fmt(a.currentTime) + (a.duration ? " / " + fmt(a.duration) : "");
+      if (!a.paused) requestAnimationFrame(draw);
+    };
+    const go = () => { if (playing && playing !== a) playing.pause(); playing = a; a.play(); };
+    btn.onclick = () => a.paused ? go() : a.pause();
+    a.onplay = () => { btn.textContent = "STOP"; draw(); };
+    a.onpause = a.onended = () => { btn.textContent = "PLAY"; draw(); };
+    wave.onclick = e => {
+      const r = wave.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+      const seek = () => { a.currentTime = f * a.duration; draw(); };
+      if (a.duration) seek(); else a.addEventListener("loadedmetadata", seek, { once: true });
+      go();
+    };
+  });
+</script>
+</body>
+</html>
