@@ -61,7 +61,7 @@ static void bell_set(uint32_t b, int32_t ga)
 {
     uint32_t g16 = CB_G[b], s;
     int32_t a = exp2q15(ga >> 1), a2 = exp2q15(ga);   /* A, A^2 (Q15) */
-    int32_t k15 = (int32_t)(((int64_t)CB_K15 << 15) / a);
+    int32_t k15 = (int32_t)(((uint32_t)CB_K15 << 15) / (uint32_t)a);   /* (32-bit divisions only: the chip has no 64-bit one) */
     int64_t gk = ((int64_t)g16 * (int64_t)(g16 + (uint32_t)k15 * 2u)) >> 16;
     uint32_t den = 65536u + (uint32_t)(gk > 0x7F000000 ? 0x7F000000 : gk);
     int32_t a1 = (int32_t)(0x80000000u / den), a2c = (int32_t)(((int64_t)g16 * a1) >> 16), a3 = (int32_t)(((int64_t)g16 * a2c) >> 16);
@@ -84,7 +84,7 @@ static void clear_block(void)
 {
     uint32_t amt = P.fx[FX_CLEAR], b;
     int32_t lv[NCB], g[NCB], cap[NCB], top = 0;
-    int64_t sw = 0, swg = 0;
+    int32_t sw = 0, swg = 0;                    /* (at most 12 x 256 x 383) */
     CL.on = amt != 0u;
     if (!CL.on) { CL.was = 0; return; }
     if (!CL.was) { clear_reset(); CL.was = 1; }
@@ -97,14 +97,14 @@ static void clear_block(void)
     }
     {   /* the curve: a straight line through the bands that sound (the mix's tilt), with each band's
          * neighbours (2 each side, not itself): 3/4 the line, 1/4 the neighbours */
-        int64_t n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+        int32_t n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;   /* (int32: at most ~12 x 11 x 8000) */
         int32_t slope = 0, icpt = 0;
         for (b = 0; b < NCB; b++)
-            if (lv[b] > top - CB_FLOOR) { n++; sx += b; sy += lv[b]; sxx += (int64_t)b * b; sxy += (int64_t)b * lv[b]; }
+            if (lv[b] > top - CB_FLOOR) { n++; sx += (int32_t)b; sy += lv[b]; sxx += (int32_t)(b * b); sxy += (int32_t)b * lv[b]; }
         if (n >= 3) {
-            int64_t den = n * sxx - sx * sx;
-            slope = (int32_t)(((n * sxy - sx * sy) << 8) / den);   /* Q8 per band */
-            icpt = (int32_t)((sy - ((slope * sx) >> 8)) / n);
+            int32_t num = n * sxy - sx * sy, den = n * sxx - sx * sx;   /* den > 0 with 3 bands or more */
+            slope = (num / den) * 256 + ((num % den) * 256) / den;   /* Q8 per band */
+            icpt = (sy - ((slope * sx) >> 8)) / n;
         } else icpt = top;
         for (b = 0; b < NCB; b++) {
             int32_t i, s = 0, m = 0, line = icpt + ((slope * (int32_t)b) >> 8), tgt, d;
@@ -119,12 +119,12 @@ static void clear_block(void)
             {   /* weights for the loudness: each band's level, as the square root of its power (so the bass doesn't
                  * decide alone): 2^((lv - top) / 512), Q8 */
                 int32_t w = exp2q15(clampi((lv[b] - top) >> 1, -512, 0)) >> 7;
-                sw += w; swg += (int64_t)w * g[b];
+                sw += w; swg += w * g[b];
             }
         }
     }
     {
-        int32_t mean = sw ? (int32_t)(swg / sw) : 0;
+        int32_t mean = sw ? swg / sw : 0;
         for (b = 0; b < NCB; b++) {
             int32_t gt = clampi(g[b] - mean, CB_CUT, cap[b]);
             CL.gs[b] += ((gt << 8) - CL.gs[b]) >> 6;   /* ~46 ms */
