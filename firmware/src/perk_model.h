@@ -37,7 +37,7 @@ enum {
     FX_DTIME, FX_DFB, FX_DRANGE, FX_DTONE,      /* delay: time, feedback, SHORT / LONG, DARK / BRIGHT / VINTAGE */
     FX_DRATE, FX_DDEPTH, FX_DRET, FX_DSYNC,     /* its own sine LFO on the time; the return level; its time synced (0: off) */
     FX_CTHR, FX_CAMT, FX_CREL, FX_CGAIN,        /* compressor: threshold, amount, release, make-up gain */
-    FX_MDRIVE, FX_VOL, FX_CLEAR, FX_PAD2,       /* master drive, volume, CLEAR's amount (1.0; 0 in older saves: off) */
+    FX_MDRIVE, FX_VOL, FX_BIG, FX_FAT,          /* master drive, volume, BIGGER's amount, FAT's (1.0; 0 in older saves: off) */
     FX_LSHAPE, FX_LRATE, FX_LSYNC, FX_LLEVEL,   /* the LFO: shape, rate (free) or length (synced), sync, master level */
 };
 /* the BIT effect (perk_bit.c): bits, sample rate, threshold clip, filters, a tuned stutter, its modulation */
@@ -94,7 +94,8 @@ typedef struct {
     uint8_t fx[NFX];
     uint8_t bx[NBX];                            /* the BIT effect */
     uint8_t bv[NBV];                            /* the bass */
-    uint8_t pad[8];
+    uint8_t fcol;                               /* (1.0) FAT's COLOR (a spare byte before: 0 in older saves) */
+    uint8_t pad[7];
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
 } project_t;
 #define PROJ_MAGIC 0x35504F53u                  /* "SOP5": five tracks (0.8) */

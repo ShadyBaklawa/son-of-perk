@@ -10,10 +10,10 @@ its section here at the top of its GitHub release (`tools/release_notes.py`).
 Not tested on hardware yet.
 
 New
-- **CLEAR** (FX > MST, K3): a one-knob mix cleaner on the master bus, after BIT. It listens in 12 bands (63 Hz to
-  11 kHz), cuts what sticks out of the mix's own smooth curve (up to -9 dB) and lifts what is buried (up to +4.5 dB),
-  at about the same loudness. The MST page shows each band. 0 is off; old projects load with it off.
-- SEL + FX turns CLEAR off too.
+- **BIGGER** (FX > MST, K3): one knob for punch, air, glue compression with make-up and parallel saturation.
+- **FAT** (a new FX page after BMOD): FAT (up to +30 dB into a level-kept saturating curve) and COLOR (brighter
+  harmonics). Inspired by the workflow of Dada Life's Sausage Fattener.
+- Both are off in old projects (they use spare bytes; the save layout is the same). SEL + FX turns them off too.
 
 ## 0.9
 

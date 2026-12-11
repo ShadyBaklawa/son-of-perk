@@ -10,7 +10,8 @@ static project_t P;
 #include "perk_voice.c"
 #include "perk_seq.c"
 #include "perk_bit.c"
-#include "perk_clear.c"
+#include "perk_big.c"
+#include "perk_fat.c"
 #include "perk_fx.c"
 
 static int fails;

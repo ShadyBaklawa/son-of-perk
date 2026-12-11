@@ -144,9 +144,10 @@ such as the Reaktor ensemble Lazerbass.
 | DELAY | TIME | FDBK | RANGE (SHORT 1–60 ms, LONG 40 ms–1 s, PING) | TONE (DARK / BRIGHT / VINTAGE) |
 | DELAY MOD | RATE | DEPTH | LEVEL (the delay's return) | SYNC (OFF, 1/32 … 1/1D) |
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
-| MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | CLEAR (0 = off) | |
+| MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | BIGGER (0 = off) | |
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
 | BIT … MOD | see BIT below | | | |
+| FAT | FAT (0 = off, up to +30 dB of drive) | COLOR | | |
 
 <p align="center"><img src="manual/master.png" width="240" alt="The SIGNAL PATH view: five strips into BIT, DRIVE, OUT, COMP, DELAY and LFO boxes, the MOD page"> <img src="manual/delay.png" width="240" alt="The DLY page: TIME 331 ms, FDBK, RANGE LONG, TONE DARK"></p>
 
@@ -160,20 +161,24 @@ such as the Reaktor ensemble Lazerbass.
 - **The LFO** is shared by all four voices. Its shapes are sine, ramp, triangle, pulse, double-decay saw, saw and
   random. RATE runs 0.1–20 Hz free, or 1/8 bar to 8 bars when synced. Each voice picks its own target knob and depth
   on its own LFO page, and all eight knobs can have their own depth.
-- **CLEAR** (MST page, K3) cleans up the whole mix with one knob. It listens to the mix in 12 bands from 63 Hz to
-  11 kHz, works out the smooth curve the mix would have without its bumps, and as it plays turns down the bands that
-  stick out (mud, boxiness, harsh build-ups, up to -9 dB) and lifts the buried ones (half as keen, up to +4.5 dB,
-  less in the two lowest bands, never where there is almost nothing). The loudness stays about the same, so turn it
-  up and down to compare. It follows the music over about a third of a second, so it doesn't pump with each hit.
-  Below the knobs the MST page shows each band: white bars up are lifts, orange bars down are cuts. 0 is off and
-  costs no CPU. It sits after BIT, before the drive and the compressor; there is no latency.
+- **BIGGER** (MST page, K3) makes the whole mix bigger with one knob. Turning it up raises, together: a low shelf
+  under about 110 Hz (PUNCH, up to +6 dB), a high shelf over about 7 kHz (AIR, up to +5 dB), a stereo-linked glue
+  compressor whose threshold falls and ratio rises (to about 4:1, at most 12 dB of reduction, a slow attack that
+  keeps each hit's front) with make-up gain up to +9 dB, and parallel saturation (HEAT). The MST page shows the
+  four as bars; GLUE is the gain reduction now. The output limiter keeps it from clipping.
+- **FAT** (its own page, after BMOD) is a fattener. FAT drives the bus up to +30 dB into a smooth saturating curve,
+  a little lopsided as it rises (warmth), and scales it so a hit at about -2.5 dBFS comes out where it went in:
+  the loud parts stay, everything quieter comes up. Low settings thicken, the middle is dense and greasy, the top
+  distorts. COLOR pushes the highs above about 1.3 kHz into the curve and takes part of them back out after it:
+  brighter, edgier harmonics. The page draws the curve as it is. Inspired by the workflow of Dada Life's Sausage
+  Fattener; an original effect, not affiliated with Dada Life.
 
-  <p align="center"><img src="manual/clear.png" width="240" alt="The MST page with CLEAR at 127: the low bands lifted, the mids cut, the top lifted"></p>
+  <p align="center"><img src="manual/bigger.png" width="240" alt="The MST page with BIGGER at 127: PUNCH, AIR, GLUE and HEAT bars"> <img src="manual/fat.png" width="240" alt="The FAT page: FAT 96 (+22 dB), COLOR 33, and its saturation curve"></p>
 
-- **SEL + FX** turns off the delay, the compressor, the drive, BIT and CLEAR at once. Press it again to bring them back.
+- **SEL + FX** turns off the delay, the compressor, the drive, BIT, BIGGER and FAT at once. Press it again to bring them back.
 
 The signal flows from the voices (each with its filter, drive and pan) into the delay send; the stereo bus with the
-delay's return goes through BIT, CLEAR, the master drive and the compressor to the output. Both sides get the same
+delay's return goes through BIT, BIGGER, FAT, the master drive and the compressor to the output. Both sides get the same
 treatment; the compressor and the limiter follow the louder side.
 
 ### BIT (FX, pages 6–11)

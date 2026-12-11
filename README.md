@@ -18,7 +18,7 @@ manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
 <p align="center"><img src="docs/showcase/sop-live.gif" width="320" alt="Son of Perk's screen while it plays: a voice page, the SEQ scopes and meters, the signal path and the GLO page, ten seconds from the real firmware"></p>
 
-<p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (V1 to V4 and the BS bass), each engine, envelope, filter, drive, level and pan, into the stereo mix; sends to the BBD delay, which returns into the mix; then BIT, CLEAR (the one-knob mix cleaner), master drive, compressor, volume, limiter and soft clip, out to headphones and USB audio" width="900"></p>
+<p align="center"><img src="docs/signal-flow.png" alt="Signal flow: five voices (V1 to V4 and the BS bass), each engine, envelope, filter, drive, level and pan, into the stereo mix; sends to the BBD delay, which returns into the mix; then BIT, BIGGER and FAT, master drive, compressor, volume, limiter and soft clip, out to headphones and USB audio" width="900"></p>
 
 ## The idea
 
@@ -55,17 +55,19 @@ square waves (WAVE, CHORD, METAL) are band-limited with PolyBLEP, so high notes 
   1/32 … 1/1D, triplets and dotted too; OFF: TIME sets it).
 - **COMP:** THRESH, AMOUNT (0 is off), RELEASE, GAIN.
 - **MASTER:** DRIVE and VOLUME (64 = x1, up to x4, then a peak limiter and a soft clip: loud without clipping hard),
-  and **CLEAR**: one knob that cleans up the mix as it plays. It listens in 12 bands (63 Hz – 11 kHz), turns down
-  the ones that stick out of the mix's own smooth curve (mud, boxiness, harsh build-ups) and lifts the ones buried
-  under them, keeping the loudness about the same; the MST page shows each band's cut or lift. 0 is off. Inspired by
-  one-knob mix processors such as Sound Pro Academy's BETTER; an original effect.
+  and **BIGGER**: one knob that makes the mix bigger: a low shelf (punch) and a high shelf (air), a glue compressor
+  with make-up gain and parallel saturation, all turned up together. Clearly louder and fatter; 0 is off.
+- **FAT** (its own page): two knobs. FAT drives the bus up to +30 dB into a smooth saturating curve, kept so the
+  loudest hits stay where they were and everything quieter comes up: compression and saturation in one, from dense
+  to greasy to distorted. COLOR pushes the highs into the curve for brighter, edgier harmonics. An original effect
+  inspired by the workflow of Dada Life's Sausage Fattener; not affiliated with or endorsed by Dada Life.
 - **LFO:** one for all voices. SHAPE (sine, ramp, triangle, pulse, double-decay saw, saw, random), RATE (0.1–20 Hz, or
   1/8 bar … 8 bars when synced), SYNC, LEVEL. Each voice picks the knob it moves and how much on its LFO page.
 - **BIT** (6 pages): a bit-level destroyer on the bus: 8-bit ACTIVE / INVERT masks (on the BIT page the white keys
   are the bits), rotate, nibble swap, error, per-bit delays, sample-rate reduction, a threshold clipper with separate
   levels for the clipped and the cut-off part, pre / post filters, a tuned stutter (HOLD, SIZE, SPEED), and LFO /
   envelope modulation. Inspired by Reaktor's Bit Designer; an original effect. See the manual.
-- **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive, BIT, CLEAR); again: back as they were.
+- **SEL + FX:** every effect off at once (delay return and feedback, compressor, drive, BIT, BIGGER, FAT); again: back as they were.
 
 ## The bass
 

@@ -34,7 +34,8 @@ static project_t P;
 #include "perk_voice.c"
 #include "perk_seq.c"
 #include "perk_bit.c"
-#include "perk_clear.c"
+#include "perk_big.c"
+#include "perk_fat.c"
 #include "perk_fx.c"
 
 #define BLK 32u
@@ -278,8 +279,9 @@ static const char *const L_OFFON[] = {"OFF", "ON"};
 static const char *const L_LINLOG[] = {"LIN", "LOG"};
 static const char *const L_PHASE[] = {"RESET", "FREE", "RANDOM"};
 static const char *const L_BMOD[NBM] = {"OFF", "RATE", "SHIFT", "SPREAD", "THRESH", "PRE LP", "POST LP", "MIX", "ACTIVE"};
-#define NFXPG 11u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD */
+#define NFXPG 12u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD, then FAT */
 #define PG_BIT 5u
+#define PG_FAT 11u
 static const char *const L_LLEN[7] = {"1/8 BAR", "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
 
 static uint8_t sel_trk, edit_pat, section, page[4], rec_on, rec_before, lfo_tgt, kit_sel, bank;
@@ -374,7 +376,7 @@ static pval_t knob(uint32_t k)
         case 3:
             if (k == 0) return pv(&P.fx[FX_MDRIVE], "DRIVE", 0, 127, F_NUM, 0);
             if (k == 1) return pv(&P.fx[FX_VOL], "VOLUME", 0, 127, F_NUM, 0);
-            if (k == 2) return pv(&P.fx[FX_CLEAR], "CLEAR", 0, 127, F_NUM, 0);
+            if (k == 2) return pv(&P.fx[FX_BIG], "BIGGER", 0, 127, F_NUM, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
         case 4:
             if (k == 0) return pv(&P.fx[FX_LSHAPE], "SHAPE", 0, NLS - 1, F_LIST, L_LSHAPE);
@@ -405,6 +407,10 @@ static pval_t knob(uint32_t k)
             if (k == 0) return pv(&P.bx[BX_HOLD], "HOLD", 0, 1, F_LIST, L_OFFON);
             if (k == 1) return pv(&P.bx[BX_SIZE], "SIZE", 24, 96, F_NOTE, 0);
             if (k == 2) return pv(&P.bx[BX_SPEED], "SPEED", 0, 127, F_SPEED, 0);
+            return pv(0, "", 0, 0, F_NUM, 0);
+        case PG_FAT:
+            if (k == 0) return pv(&P.fx[FX_FAT], "FAT", 0, 127, F_NUM, 0);
+            if (k == 1) return pv(&P.fcol, "COLOR", 0, 127, F_NUM, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
         default:
             if (k == 0) return pv(&P.bx[BX_LDST], "LFO>", 0, NBM - 1, F_LIST, L_BMOD);
@@ -875,26 +881,53 @@ static void bit_panel(void)
     }
     t5(12, 165, "WHITE KEYS: THE BITS", I_GREY);
 }
-/* the MST page: CLEAR's 12 bands, each one's gain now (up: lifted, down: cut; +-6 dB the whole height) */
-static void clear_panel(void)
+/* a labelled bar, 0 .. 100 % of 50 px */
+static void bar5(int32_t x, int32_t y, const char *n, int32_t pct, uint16_t c)
 {
-    uint32_t b;
+    t5(x, y, n, I_GREY);
+    cv_rect(x + 30, y, 50, 7, I_DARK);
+    if (pct > 0) cv_rect(x + 30, y, clampi(pct, 0, 100) / 2, 7, c);
+}
+/* the MST page: BIGGER's four parts as bars (PUNCH, AIR, HEAT: how far up; GLUE: the gain reduction now, of 12 dB) */
+static void bigger_panel(void)
+{
     char a[24], *d;
-    t5(12, 129, "CLEAR", P.fx[FX_CLEAR] ? I_WHITE : I_GREY);
-    if (!P.fx[FX_CLEAR]) put_s(a, "OFF"); else { d = put_u(a, P.fx[FX_CLEAR] * 100u / 127u); put_s(d, "%"); }
-    t5(48, 129, a, P.fx[FX_CLEAR] ? I_ORANGE : I_GREY);
-    t5(150, 129, "63 HZ .. 11 KHZ", I_GREY);
-    cv_rect(12, 152, 216, 1, I_DARK);
-    for (b = 0; b < NCB; b++) {
-        int32_t xx = 12 + (int32_t)b * 18 + 2, h = P.fx[FX_CLEAR] ? clampi(clear_gain[b] * 18 / 255, -18, 18) : 0;
-        if (h > 0) cv_rect(xx, 152 - h, 14, h, I_WHITE);
-        else if (h < 0) cv_rect(xx, 153, 14, -h, I_ORANGE);
-        else cv_rect(xx, 151, 14, 3, I_GREY);
+    int32_t p = P.fx[FX_BIG] * 100 / 127;
+    t5(12, 129, "BIGGER", P.fx[FX_BIG] ? I_WHITE : I_GREY);
+    if (!P.fx[FX_BIG]) put_s(a, "OFF"); else { d = put_u(a, (uint32_t)p); put_s(d, "%"); }
+    t5(54, 129, a, P.fx[FX_BIG] ? I_ORANGE : I_GREY);
+    bar5(12, 142, "PUNCH", p, I_WHITE);
+    bar5(12, 154, "AIR", p, I_WHITE);
+    bar5(122, 142, "GLUE", -big_gr * 100 / 512, I_ORANGE);
+    bar5(122, 154, "HEAT", p, I_RED);
+}
+/* the FAT page: its curve as it is now (in: across, out: up), the drive in dB */
+static void fat_panel(void)
+{
+    char a[24], *d;
+    int32_t i, px = -1, py = 0;
+    t5(12, 129, "FAT", P.fx[FX_FAT] ? I_WHITE : I_GREY);
+    if (!P.fx[FX_FAT]) put_s(a, "OFF"); else { d = put_s(a, "+"); d = put_u(d, (uint32_t)fat_drive_db); put_s(d, " DB"); }
+    t5(36, 129, a, P.fx[FX_FAT] ? I_ORANGE : I_GREY);
+    t5(12, 145, "COLOR", I_GREY);
+    { d = put_u(a, P.fcol * 100u / 127u); put_s(d, "%"); }
+    t5(12, 155, a, P.fcol ? I_ORANGE : I_GREY);
+    box(120, 128, 44, 44, I_DARK);
+    cv_rect(120, 150, 44, 1, I_DARK);
+    for (i = 0; i < 44; i++) {                  /* -1 .. +1 in, the curve out */
+        int32_t xin = (i - 22) * 32767 / 22, y;
+        if (P.fx[FX_FAT] && FT.on) {
+            y = ft_sat((int32_t)(((int64_t)xin * FT.g) >> 15) + FT.bias) - FT.bias_out;
+            y = clampi(MUL15(y, FT.norm), -32767, 32767);
+        } else y = xin;
+        y = 150 - y * 21 / 32767;
+        if (px >= 0) cv_rect(120 + i, y < py ? y : py, 1, (y < py ? py - y : y - py) + 1, P.fx[FX_FAT] ? I_ORANGE : I_GREY);
+        px = i; py = y;
     }
 }
 static void view_signal(void)
 {
-    static const char *const FX_TAB[5] = {"DLY", "MOD", "COMP", "MST", "LFO"};
+    static const char *const FX_TAB[6] = {"DLY", "MOD", "COMP", "MST", "LFO", "FAT"};
     static const char *const BIT_TAB[6] = {"BIT", "X", "CLIP", "FILT", "STUT", "MOD"};
     uint32_t t, pg = page[SEC_FX] % NFXPG;
     char a[24], *d;
@@ -919,7 +952,7 @@ static void view_signal(void)
     if (P.bx[BX_HOLD]) put_s(a, "HOLD");
     else if (!P.bx[BX_MIX]) put_s(a, "OFF");
     else { d = put_u(a, P.bx[BX_MIX] * 100u / 127u); put_s(d, "%"); }
-    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT);
+    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT && pg != PG_FAT);
     cv_rect(162, 35, 8, 1, I_WHITE);
     put_u(a, P.fx[FX_MDRIVE]);
     sbox(170, 21, 48, "DRIVE", a, pg == 3u);
@@ -934,10 +967,10 @@ static void view_signal(void)
     sbox(110, 93, 60, "DELAY", a, pg <= 1u);
     cv_rect(100, 106, 10, 1, I_GREY);                   /* the return */
     sbox(174, 93, 44, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
-    if (pg == PG_BIT) bit_panel(); else if (pg == 3u) clear_panel(); else grid(GRID_Y, GRID_H, GRID_P);
+    if (pg == PG_BIT) bit_panel(); else if (pg == 3u) bigger_panel(); else if (pg == PG_FAT) fat_panel(); else grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
     cells(176);
-    if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 5, pg);
+    if (pg == PG_FAT) tabs(213, FX_TAB, 6, 5); else if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 6, pg);
 }
 
 static void draw_screen(void)
@@ -1254,11 +1287,11 @@ static void random_all(void)
     say("RANDOM ALL");
 }
 
-/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive, BIT, CLEAR), again while they are
+/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive, BIT, BIGGER, FAT), again while they are
  * all still off: back as they were */
-#define NFXAMT 7u
+#define NFXAMT 8u
 static uint8_t fx_kept[NFXAMT], fx_kept_ok;
-static uint8_t *const FX_AMT[NFXAMT] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD], &P.fx[FX_CLEAR]};
+static uint8_t *const FX_AMT[NFXAMT] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD], &P.fx[FX_BIG], &P.fx[FX_FAT]};
 static void fx_all_off(void)
 {
     uint32_t i, on = 0;
