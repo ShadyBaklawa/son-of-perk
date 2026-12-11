@@ -5,6 +5,16 @@ its section here at the top of its GitHub release (`tools/release_notes.py`).
 
 0.9 is the first public release. 0.1 to 0.8 were test builds, installed from the test page while it was being made.
 
+## Unreleased
+
+Not tested on hardware yet.
+
+New
+- **BIGGER** (FX > MST, K3): one knob for punch, air, glue compression with make-up and parallel saturation.
+- **FAT** (a new FX page after BMOD): FAT (up to +30 dB into a level-kept saturating curve) and COLOR (brighter
+  harmonics). Inspired by the workflow of Dada Life's Sausage Fattener.
+- Both are off in old projects (they use spare bytes; the save layout is the same). SEL + FX turns them off too.
+
 ## 0.9
 
 **Installs and runs on a real FM-1** (tested by ShadyBaklawa, 2026-12-10).

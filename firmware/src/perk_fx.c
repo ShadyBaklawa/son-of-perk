@@ -9,7 +9,8 @@
  *           time; SYNC sets the time in notes of the tempo (straight, triplet, dotted: 1/32 .. 1/1D, up to ~1 s).
  *           Fed by each voice's SEND; LEVEL is its return.
  *   COMP    a peak compressor: THRESH, AMOUNT (0: off .. a limiter), RELEASE, GAIN (make-up)
- *   MASTER  DRIVE (soft clip, 0: none), VOLUME, the limiter: both sides alike (the louder one leads). */
+ *   MASTER  DRIVE (soft clip, 0: none), VOLUME, the limiter: both sides alike (the louder one leads).
+ *   (BIT, BIGGER and FAT sit between the delay's return and the drive: perk_bit.c, perk_big.c, perk_fat.c) */
 
 #define POOL __attribute__((section(".pool")))
 #define DL_LEN 45056u                           /* ~1.02 s */
@@ -54,6 +55,8 @@ static void fx_render(int32_t *mix, int32_t *mixr, const int32_t *send, int32_t 
     uint32_t i, fb = P.fx[FX_DFB], ret = P.fx[FX_DRET], depth = P.fx[FX_DDEPTH];
     int32_t opk = 0;
     bit_block();
+    bigger_block();
+    fat_block();
     int32_t fbq = (int32_t)(fb * 290u);         /* 0 .. ~1.12 */
     int32_t retq = (int32_t)(ret * ret * 32767u / 16129u);
     uint32_t vint = P.fx[FX_DTONE] == 2u;       /* VINTAGE */
@@ -107,6 +110,10 @@ static void fx_render(int32_t *mix, int32_t *mixr, const int32_t *send, int32_t 
         }
         /* ---- BIT (perk_bit.c) */
         bit_run2(&x, &xr);
+        /* ---- BIGGER (perk_big.c) */
+        bigger_run2(&x, &xr);
+        /* ---- FAT (perk_fat.c) */
+        fat_run2(&x, &xr);
         /* ---- master drive */
         if (md) { x = soft15((int32_t)(((int64_t)x * mdg) >> 8)); xr = soft15((int32_t)(((int64_t)xr * mdg) >> 8)); }
         /* ---- compressor (the louder side for both) */

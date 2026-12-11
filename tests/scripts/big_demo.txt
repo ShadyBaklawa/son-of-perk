@@ -1,0 +1,20 @@
+# Son of Perk 1.0: BIGGER, the one-knob master effect on the MST page. The preset TOXIC plays; BIGGER off for 8 s,
+# full (127) for 8 s, off again, full again: louder, punchier, fatter
+100 btn 7
+150 btn 7
+200 enc 2 8
+250 btndown 3
+270 btn 9
+290 btnup 3
+400 btn 12
+500 btn 2
+600 enc 0 1
+650 enc 0 1
+700 enc 0 1
+4000 shot
+8100 enc 4 127
+14000 shot
+16100 enc 4 -127
+24100 enc 4 127
+30000 shot
+32100 end

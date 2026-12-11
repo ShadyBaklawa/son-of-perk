@@ -100,7 +100,7 @@ text(d, mix_x + 20, dy + dh // 2 - 8, "RETURN", 2, AMBER)
 # The master chain, top to bottom on the right
 mx = mix_x + 110
 mw, mh, mg = 300, 74, 30
-chain = [("BIT", "BITS RATE CLIP STUTTER", RED), ("MASTER DRIVE", None, WHITE), ("COMPRESSOR", "THR AMT REL GAIN", WHITE),
+chain = [("BIT", "BITS RATE CLIP STUTTER", RED), ("BIGGER  /  FAT", "ONE KNOB / FAT + COLOR", WHITE), ("MASTER DRIVE", None, WHITE), ("COMPRESSOR", "THR AMT REL GAIN", WHITE),
          ("VOLUME", "x0 .. x4", WHITE), ("LIMITER", "CEILING, 12 MS", WHITE), ("SOFT CLIP", None, WHITE)]
 arrow(mix_x + 14, y0 + 40, mx, y0 + 40, col=WHITE)
 y = y0
