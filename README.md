@@ -10,7 +10,7 @@ endorsed by Erica Synths.**
 Firmware for the **M-VAVE FM-1**, GPL-3.0: every sound is synthesised by its own code, with no samples. The full
 manual is in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.9. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-10).** The host tests
+> **Status: 1.0. Installs and runs on a real FM-1 (tested by ShadyBaklawa, 2026-12-20).** The host tests
 > (`tests/run_host_tests.sh`) run all of it on a computer, and CI builds the FM-1 package.
 
 <p align="center"><img src="docs/showcase/sop-screens.png" alt="Twelve Son of Perk screens from the real firmware: voice pages (V1 sound, chord strum, digi bytes, V2 out), the bass (sound, spectrum, mod), the sequencer (scopes, tempo), the master signal path and delay, and MIDI" width="900"></p>
@@ -171,14 +171,14 @@ passes MIDI on, CLOCK ALWAYS sends the clock while stopped. See the manual.
 
 ## Install
 
-**Son of Perk 0.9 is out:** [release v0.9](https://github.com/ShadyBaklawa/son-of-perk/releases/tag/v0.9).
+**Son of Perk 1.0 is out:** [release v1.0](https://github.com/ShadyBaklawa/son-of-perk/releases/tag/v1.0).
 
-1. Download **son-of-perk-0.9-installer.html** from the release and open it in Chrome or Edge on a computer.
+1. Download **son-of-perk-1.0-installer.html** from the release and open it in Chrome or Edge on a computer.
 2. Connect the FM-1, switched on, straight to the computer with a USB data cable.
 3. Press **Install**, allow MIDI when the browser asks, and wait until it says it's done. Don't unplug part way.
 
 The FM-1 Firmware Hub listing (one click, no download) is on its way. The release also has the bare
-`son-of-perk-0.9.fwsc` for other installers, and `SHA256SUMS`.
+`son-of-perk-1.0.fwsc` for other installers, and `SHA256SUMS`.
 
 Its identity is FM-1_847, and its projects are its own: they don't touch another firmware's. **Back to stock:**
 M-VAVE's V15 installer (or the Hub's *Back to official V15*), or hold OCT− at power-on for USB rescue.
