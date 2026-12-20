@@ -3,11 +3,11 @@
 What each version of Son of Perk adds and fixes, newest first. When a version is tagged, the release workflow puts
 its section here at the top of its GitHub release (`tools/release_notes.py`).
 
-0.9 is the first public release. 0.1 to 0.8 were test builds, installed from the test page while it was being made.
+0.9 was the first public release. 0.1 to 0.8 were test builds, installed from the test page while it was being made.
 
-## Unreleased
+## 1.0
 
-Not tested on hardware yet.
+**Installs and runs on a real FM-1, BIGGER and FAT included** (tested by ShadyBaklawa, 2026-12-20).
 
 New
 - **BIGGER** (FX > MST, K3): one knob for punch, air, glue compression with make-up and parallel saturation.
