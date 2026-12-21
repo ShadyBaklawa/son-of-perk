@@ -61,6 +61,7 @@ enum {
     BV_GLIDE, BV_M2CUT, BV_ACC, BV_RES,         /* slide time; the envelope on CUTOFF (64 = 0); accent; resonance */
     NBV
 };
+enum { RM_AMT, RM_LEN, RM_TONE, RM_PUMP, NRM };  /* RUMBLE (perk_rumble.c): amount, length, tone; PUMP */
 enum { PH_RESET, PH_FREE, PH_RANDOM };
 enum { BM_OFF, BM_SR, BM_SHIFT, BM_SPREAD, BM_THR, BM_PLP, BM_POLP, BM_MIX, BM_ACT, NBM };
 enum { LS_SINE, LS_RAMP, LS_TRI, LS_PULSE, LS_DDSAW, LS_SAW, LS_RANDOM, NLS };
@@ -95,9 +96,13 @@ typedef struct {
     uint8_t bx[NBX];                            /* the BIT effect */
     uint8_t bv[NBV];                            /* the bass */
     uint8_t fcol;                               /* (1.0) FAT's COLOR (a spare byte before: 0 in older saves) */
-    uint8_t pad[7];
+    uint8_t rum[NRM];                           /* (1.1) RUMBLE and PUMP; rum_ok 0 (older saves): not set yet */
+    uint8_t rum_ok;
+    uint8_t pad[2];
     uint32_t magic;                             /* PROJ_MAGIC: a valid project */
 } project_t;
+/* a project from before 1.1 has zeros there: RUMBLE and PUMP off, the other two in the middle */
+#define RUM_SET(p) do { (p)->rum[RM_AMT] = (p)->rum[RM_PUMP] = 0; (p)->rum[RM_LEN] = 70; (p)->rum[RM_TONE] = 64; (p)->rum_ok = 1; } while (0)
 #define PROJ_MAGIC 0x35504F53u                  /* "SOP5": five tracks (0.8) */
 #define NALGO(v) ((v) == 2u || (v) == 3u ? 4u : 3u)   /* algorithms of a voice: V3 and V4 have a fourth (CHORD, DIGI) */
 _Static_assert(sizeof(project_t) < 16372u, "a project is one slot (4 sectors)");
@@ -132,8 +137,13 @@ typedef struct {
     uint8_t ldep[NTRK][NKNOB];
     uint8_t fx[NFX];
     uint8_t bv[NBV];
-    uint32_t magic;
+    uint32_t magic;                             /* KIT_MAGIC5; saved before 1.1: the kit ends here */
+    uint8_t bx[NBX];                            /* (1.1) the rest of the master section: BIT, FAT's COLOR, RUMBLE */
+    uint8_t fcol, rum[NRM], pad[3];
+    uint32_t magic2;                            /* KIT_MAGIC6 */
 } ukit_t;
+#define KIT_SIZE_V10 ((uint32_t)__builtin_offsetof(ukit_t, bx))
+#define KIT_MAGIC6 0x4D504F53u                  /* "SOPM" */
 #define KIT_MAGIC5 0x4C504F53u                  /* "SOPL" */
 /* a user kit saved before the bass: the four drum voices and the master section */
 typedef struct {

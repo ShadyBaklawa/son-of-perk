@@ -10,11 +10,12 @@
  *           Fed by each voice's SEND; LEVEL is its return.
  *   COMP    a peak compressor: THRESH, AMOUNT (0: off .. a limiter), RELEASE, GAIN (make-up)
  *   MASTER  DRIVE (soft clip, 0: none), VOLUME, the limiter: both sides alike (the louder one leads).
- *   (BIT, BIGGER and FAT sit between the delay's return and the drive: perk_bit.c, perk_big.c, perk_fat.c) */
+ *   (RUMBLE and PUMP, then BIT, BIGGER and FAT sit between the delay's return and the drive: perk_rumble.c, perk_bit.c, perk_big.c, perk_fat.c) */
 
 #define POOL __attribute__((section(".pool")))
 #define DL_LEN 45056u                           /* ~1.02 s */
 static int16_t dl_buf[DL_LEN] POOL;
+#include "perk_rumble.c"
 static struct {
     uint32_t w, lph;                            /* write index; the LFO's phase */
     int32_t t_q8, lp, hp, lpa;                  /* the read time now (frames Q8, gliding); the loop's tone filters (lpa: PING's left) */
@@ -54,6 +55,7 @@ static void fx_render(int32_t *mix, int32_t *mixr, const int32_t *send, int32_t 
 {
     uint32_t i, fb = P.fx[FX_DFB], ret = P.fx[FX_DRET], depth = P.fx[FX_DDEPTH];
     int32_t opk = 0;
+    rumble_block();
     bit_block();
     bigger_block();
     fat_block();
@@ -108,6 +110,8 @@ static void fx_render(int32_t *mix, int32_t *mixr, const int32_t *send, int32_t 
                 x += d; xr += d;
             }
         }
+        /* ---- RUMBLE, PUMP (perk_rumble.c) */
+        rumble_run2(i, &x, &xr);
         /* ---- BIT (perk_bit.c) */
         bit_run2(&x, &xr);
         /* ---- BIGGER (perk_big.c) */

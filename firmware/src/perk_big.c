@@ -9,7 +9,7 @@
  *   HEAT    parallel saturation: the soft clip driven up to x4, mixed in up to ~45 % (thicker, warmer)
  * The output limiter after it keeps it from clipping. 0: off, no cost. Integers only; bigger_block() once per 32. */
 
-#define BG_LOW_G 107u                           /* SVF_G index ~110 Hz */
+#define BG_LOW_G 29u                            /* SVF_G index ~110 Hz */
 #define BG_HIGH_G 108u                          /* ~7.1 kHz */
 #define BG_THR0 (15 * 256)                      /* the threshold at the knob's bottom, log2 Q8 of the level (~-6 dBFS) */
 #define BG_THR_FALL (4 * 256)                   /* ... and how far it falls at the top (-24 dB) */

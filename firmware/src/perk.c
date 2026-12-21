@@ -14,6 +14,7 @@
  *          + REC: the step's locks, ratchet, condition and velocity cleared
  *   PLAY   start / stop      REC  record the knobs of SOUND / OUT into the steps as they pass (SEL + REC: clear the
  *          track's locks; twice: the whole track)    HOME  the voice's first page (SEL + HOME: the next kit)   EDIT  its next page
+ *   (FX, the last page: RUMBLE and PUMP, perk_rumble.c)
  *   FX     the master section and the LFO (again: the next page; SEL + FX: every effect off, again: back)
  *   SEQ    the track's length, clock, direction, shuffle, groove, rotate; tempo, chain, glide, master length
  *   GLO    GLOBAL, KITS, OPTIONS, MIDI, SYSTEM (SEL + GLO: the kit before)
@@ -184,6 +185,7 @@ static void proj_from4(project_t *d, const project4_t *s, int has_bit)
     memcpy(d->fx, s->fx, NFX);
     if (has_bit) memcpy(d->bx, s->bx, NBX); else bx_default(d->bx);
     bass_default(d);
+    RUM_SET(d);
     d->magic = PROJ_MAGIC;
 }
 
@@ -229,6 +231,7 @@ static void proj_default(project_t *p, uint32_t slot)
     p->bpm = 128;
     p->chain = 1;
     bx_default(p->bx);
+    RUM_SET(p);
     p->magic = PROJ_MAGIC;
 }
 
@@ -279,9 +282,10 @@ static const char *const L_OFFON[] = {"OFF", "ON"};
 static const char *const L_LINLOG[] = {"LIN", "LOG"};
 static const char *const L_PHASE[] = {"RESET", "FREE", "RANDOM"};
 static const char *const L_BMOD[NBM] = {"OFF", "RATE", "SHIFT", "SPREAD", "THRESH", "PRE LP", "POST LP", "MIX", "ACTIVE"};
-#define NFXPG 12u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD, then FAT */
+#define NFXPG 13u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD, then FAT, RUMBLE */
 #define PG_BIT 5u
 #define PG_FAT 11u
+#define PG_RUM 12u
 static const char *const L_LLEN[7] = {"1/8 BAR", "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
 
 static uint8_t sel_trk, edit_pat, section, page[4], rec_on, rec_before, lfo_tgt, kit_sel, bank;
@@ -412,6 +416,10 @@ static pval_t knob(uint32_t k)
             if (k == 0) return pv(&P.fx[FX_FAT], "FAT", 0, 127, F_NUM, 0);
             if (k == 1) return pv(&P.fcol, "COLOR", 0, 127, F_NUM, 0);
             return pv(0, "", 0, 0, F_NUM, 0);
+        case PG_RUM: {
+            static const char *const N[NRM] = {"RUMBLE", "LENGTH", "TONE", "PUMP"};
+            return pv(&P.rum[k], N[k], 0, 127, F_NUM, 0);
+        }
         default:
             if (k == 0) return pv(&P.bx[BX_LDST], "LFO>", 0, NBM - 1, F_LIST, L_BMOD);
             if (k == 1) return pv(&P.bx[BX_LDEP], "DEPTH", 1, 127, F_BIP, 0);
@@ -697,15 +705,15 @@ static void cells(int32_t y)
 /* the page tabs, the current one lit */
 static void tabs(int32_t y, const char *const *names, uint32_t n, uint32_t cur)
 {
-    int32_t w = 0, x;
+    int32_t w = 0, x, gap = n > 6u ? 6 : 10;
     uint32_t i;
-    for (i = 0; i < n; i++) w += text_w(&FONT_S, names[i]) + 10;
-    x = 120 - (w - 10) / 2;
+    for (i = 0; i < n; i++) w += text_w(&FONT_S, names[i]) + gap;
+    x = 120 - (w - gap) / 2;
     for (i = 0; i < n; i++) {
         int32_t tw = text_w(&FONT_S, names[i]);
         if (i == cur) cv_rect(x - 3, y, tw + 6, 16, I_AMBER);
         ts(x, y, names[i], i == cur ? C_BLACK : I_GREY);
-        x += tw + 10;
+        x += tw + gap;
     }
 }
 static void header(void)
@@ -925,9 +933,26 @@ static void fat_panel(void)
         px = i; py = y;
     }
 }
+/* the RUMBLE page: a beat, left to right: the kick, the roll's three 16ths, PUMP's curve over them; their levels now */
+static void rumble_panel(void)
+{
+    int32_t i, a = P.rum[RM_AMT], pd = P.rum[RM_PUMP];
+    t5(12, 129, "KICK", I_GREY);
+    for (i = 0; i < 4; i++) {
+        int32_t h = i == 0 ? 30 : a * (i == 2 ? 20 : 24) / 127;
+        cv_rect(12 + i * 25, 170 - 30, 23, 30, I_PANEL);
+        if (h) cv_rect(12 + i * 25, 170 - h, 23, h, i == 0 ? I_WHITE : I_ORANGE);
+    }
+    for (i = 0; i < 98 && pd; i++) {            /* everything else: down at the kick, back after 3 1/2 16ths */
+        int32_t e = i < 86 ? 127 - i * 127 / 86 : 0, y = 140 + e * pd / 127 * 29 / 127;
+        cv_rect(12 + i, y, 1, 2, I_AMBER);
+    }
+    bar5(130, 142, "ROLL", ru_peak * 100 / 20000, I_ORANGE);
+    bar5(130, 154, "DUCK", pd ? (32767 - RU.pg) * 100 / 32767 : 0, I_AMBER);
+}
 static void view_signal(void)
 {
-    static const char *const FX_TAB[6] = {"DLY", "MOD", "COMP", "MST", "LFO", "FAT"};
+    static const char *const FX_TAB[7] = {"DLY", "MOD", "CMP", "MST", "LFO", "FAT", "RUM"};
     static const char *const BIT_TAB[6] = {"BIT", "X", "CLIP", "FILT", "STUT", "MOD"};
     uint32_t t, pg = page[SEC_FX] % NFXPG;
     char a[24], *d;
@@ -952,7 +977,7 @@ static void view_signal(void)
     if (P.bx[BX_HOLD]) put_s(a, "HOLD");
     else if (!P.bx[BX_MIX]) put_s(a, "OFF");
     else { d = put_u(a, P.bx[BX_MIX] * 100u / 127u); put_s(d, "%"); }
-    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT && pg != PG_FAT);
+    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT && pg < PG_FAT);
     cv_rect(162, 35, 8, 1, I_WHITE);
     put_u(a, P.fx[FX_MDRIVE]);
     sbox(170, 21, 48, "DRIVE", a, pg == 3u);
@@ -967,10 +992,10 @@ static void view_signal(void)
     sbox(110, 93, 60, "DELAY", a, pg <= 1u);
     cv_rect(100, 106, 10, 1, I_GREY);                   /* the return */
     sbox(174, 93, 44, "LFO", L_LSHAPE[P.fx[FX_LSHAPE] % NLS], pg == 4u);
-    if (pg == PG_BIT) bit_panel(); else if (pg == 3u) bigger_panel(); else if (pg == PG_FAT) fat_panel(); else grid(GRID_Y, GRID_H, GRID_P);
+    if (pg == PG_BIT) bit_panel(); else if (pg == 3u) bigger_panel(); else if (pg == PG_FAT) fat_panel(); else if (pg == PG_RUM) rumble_panel(); else grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
     cells(176);
-    if (pg == PG_FAT) tabs(213, FX_TAB, 6, 5); else if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 6, pg);
+    if (pg >= PG_FAT) tabs(213, FX_TAB, 7, 5u + pg - PG_FAT); else if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 7, pg);
 }
 
 static void draw_screen(void)
@@ -1142,7 +1167,8 @@ static void kit_save(void)
     if (kit_sel < NKIT) { say("PICK A USER KIT"); return; }
     memcpy(u.vp, P.vp, sizeof u.vp); memcpy(u.ldep, P.ldep, sizeof u.ldep); memcpy(u.fx, P.fx, sizeof u.fx);
     memcpy(u.bv, P.bv, sizeof u.bv);
-    u.magic = KIT_MAGIC5;
+    memcpy(u.bx, P.bx, sizeof u.bx); memcpy(u.rum, P.rum, sizeof u.rum); u.fcol = P.fcol;
+    u.magic = KIT_MAGIC5; u.magic2 = KIT_MAGIC6;
     if (blob_save(kit_sel - NKIT, &u, sizeof u)) say("SAVE FAILED");
     else { put_u(put_s(m, "SAVED USER "), kit_sel - NKIT + 1u); say(m); }
 }
@@ -1152,7 +1178,9 @@ static void kit_load(void)
     char m[24];
     memcpy(kit_prev_vp, P.vp, sizeof kit_prev_vp); kit_prev_ok = 1; rnd_prev_ok = 0;
     if (kit_sel < NKIT) { kit_apply(&P, kit_sel); kit_cur = kit_sel; put_s(put_s(m, "KIT "), KITS[kit_sel].name); say(m); return; }
-    if (blob_load(kit_sel - NKIT, &b.u, sizeof b.u) == 0 && b.u.magic == KIT_MAGIC5) {
+    int v11 = blob_load(kit_sel - NKIT, &b.u, sizeof b.u) == 0 && b.u.magic == KIT_MAGIC5 && b.u.magic2 == KIT_MAGIC6;
+    if (v11 || (blob_load(kit_sel - NKIT, &b.u, KIT_SIZE_V10) == 0 && b.u.magic == KIT_MAGIC5)) {
+        if (v11) { memcpy(P.bx, b.u.bx, sizeof b.u.bx); memcpy(P.rum, b.u.rum, sizeof b.u.rum); P.fcol = b.u.fcol; }   /* (before 1.1: as they are) */
         memcpy(P.vp, b.u.vp, sizeof b.u.vp); memcpy(P.ldep, b.u.ldep, sizeof b.u.ldep); memcpy(P.fx, b.u.fx, sizeof b.u.fx);
         memcpy(P.bv, b.u.bv, sizeof b.u.bv);
     } else if (blob_load(kit_sel - NKIT, &b.u4, sizeof b.u4) == 0 && b.u4.magic == KIT_MAGIC) {
@@ -1287,11 +1315,11 @@ static void random_all(void)
     say("RANDOM ALL");
 }
 
-/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive, BIT, BIGGER, FAT), again while they are
+/* SEL + FX: every effect off at once (the delay's return and feedback, the compressor, the drive, BIT, BIGGER, FAT, RUMBLE, PUMP), again while they are
  * all still off: back as they were */
-#define NFXAMT 8u
+#define NFXAMT 10u
 static uint8_t fx_kept[NFXAMT], fx_kept_ok;
-static uint8_t *const FX_AMT[NFXAMT] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD], &P.fx[FX_BIG], &P.fx[FX_FAT]};
+static uint8_t *const FX_AMT[NFXAMT] = {&P.fx[FX_DRET], &P.fx[FX_DFB], &P.fx[FX_CAMT], &P.fx[FX_MDRIVE], &P.bx[BX_MIX], &P.bx[BX_HOLD], &P.fx[FX_BIG], &P.fx[FX_FAT], &P.rum[RM_AMT], &P.rum[RM_PUMP]};
 static void fx_all_off(void)
 {
     uint32_t i, on = 0;
@@ -1421,7 +1449,7 @@ static void app_idle(void) { if (idle_ok) midi_in(); }
 static int proj_load(uint32_t slot)
 {
     static union { project_t p; project4_t p4; } t;
-    if (slot_load(slot, &t.p, sizeof t.p) == 0 && t.p.magic == PROJ_MAGIC) { P = t.p; return 0; }
+    if (slot_load(slot, &t.p, sizeof t.p) == 0 && t.p.magic == PROJ_MAGIC) { if (!t.p.rum_ok) RUM_SET(&t.p); P = t.p; return 0; }
     if (slot_load(slot, &t.p4, sizeof t.p4) == 0 && t.p4.magic == PROJ4_MAGIC && t.p4.magic2 == BX_MAGIC) { proj_from4(&P, &t.p4, 1); return 0; }
     if (slot_load(slot, &t.p4, PROJ4_SIZE_V05) == 0 && t.p4.magic == PROJ4_MAGIC) { proj_from4(&P, &t.p4, 0); return 0; }
     return -1;

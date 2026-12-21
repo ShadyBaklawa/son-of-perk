@@ -49,6 +49,8 @@ typedef struct {
 } voice_t;
 static voice_t V[NTRK];
 static int16_t ks_buf[KS_LEN];                  /* V3's string */
+static int32_t kick_l[32], kick_r[32];          /* V1 alone, as it went into the mix (RUMBLE, PUMP: perk_rumble.c) */
+static uint8_t kick_hits;                       /* ... and its hits, counted */
 static volatile uint8_t hit_flash[NTRK];        /* the screen: a voice was struck */
 /* the screen's telemetry: each voice's peak (falling slowly) and a scope of its last ~260 ms (a point every 8 blocks:
  * the loudest sample in them, signed) */
@@ -188,6 +190,7 @@ static void voice_trigger(uint32_t v, uint32_t vel, const uint8_t *locks)
         hit_flash[v] = 1;
         return;
     }
+    if (v == 0u) kick_hits++;
     o->dc = o->last;                            /* the old sound fades out over ~1 ms: no click */
     o->eng = (uint8_t)engine_of(v, q);
     o->mode = q[VP_MODE] % 3u;
@@ -456,6 +459,7 @@ static inline int32_t voice_src(voice_t *o, uint32_t v)
 static void voices_render2(int32_t *mix, int32_t *mixr, int32_t *send, uint32_t n)
 {
     uint32_t v, i;
+    for (i = 0; i < n && i < 32u; i++) kick_l[i] = kick_r[i] = 0;
     for (v = 0; v < NTRK; v++) {
         voice_t *o = &V[v];
         int32_t g, pan = mixr ? (int8_t)P.vp[v][VP_PAN] : 0, gl = 32767, gr = 32767;
@@ -501,6 +505,7 @@ static void voices_render2(int32_t *mix, int32_t *mixr, int32_t *send, uint32_t 
             if ((y < 0 ? -y : y) > (pk < 0 ? -pk : pk)) pk = y;
             if (!pan) { mix[i] += y; if (mixr) mixr[i] += y; }
             else { mix[i] += pan > 0 ? MUL15(y, gl) : y; mixr[i] += pan < 0 ? MUL15(y, gr) : y; }   /* (the near side exact) */
+            if (v == 0u && i < 32u) { kick_l[i] = pan > 0 ? MUL15(y, gl) : y; kick_r[i] = pan < 0 ? MUL15(y, gr) : y; }
             send[i] += MUL15(y, o->snd);
         }
         {

@@ -77,6 +77,19 @@ int main(void)
         }
         check("ratchet x3: the voice struck 3 times in the step", trig == 2u, (long)trig + 1);
     }
+    /* ratchets on a swung step (SHUFFLE 15: almost half a step late) keep all their hits */
+    for (i = 1; i < 5u; i++) {
+        int32_t mix[32], snd[32];
+        uint32_t f, n = 0;
+        reset(); P.shuf[0] = 15; P.pat[0].step[0][1] = ST_ON; P.pat[0].xstep[0][1] = (uint8_t)i;
+        V[0].on = 0;
+        for (f = 0; f < 3u * 5513u; f += 32u) {
+            memset(mix, 0, sizeof mix); memset(snd, 0, sizeof snd);
+            seq_tick(32); voices_render(mix, snd, 32);
+            if (V[0].on && V[0].t == 32u) n++;
+        }
+        check("a ratchet on a step at SHUFFLE 15: every hit plays", n == i + 1u, (long)n);
+    }
     /* condition 1/2 on step 1: over 4 bars 2 hits; 3/4: 3 of 4 */
     reset(); P.pat[0].step[0][0] = ST_ON; P.pat[0].xstep[0][0] = C_1_2 << 3;
     P.pat[0].step[2][0] = ST_ON; P.pat[0].xstep[2][0] = C_3_4 << 3;
