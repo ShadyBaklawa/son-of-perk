@@ -73,6 +73,22 @@ int main(void)
         snprintf(t, sizeof t, "%s 127: peak bounded (under +12 dBFS before the limiter)", nm); check(t, p2 < 12.0, p2);
         snprintf(t, sizeof t, "%s: the sides the same in, the same out", nm); check(t, lr == 0, lr);
     }
+    {   /* PUNCH: +6 dB at 40 Hz, next to nothing at 1 kHz (1.0 had it at ~6 kHz: +6 dB on nearly everything) */
+        static const double HZ[2] = {40, 1000};
+        double g[2];
+        int k, i;
+        for (k = 0; k < 2; k++) {
+            double si = 0, so = 0;
+            bigger_reset();
+            for (i = 0; i < 44100; i++) {
+                int32_t x = (int32_t)(8000 * sin(6.283185307 * HZ[k] * i / 44100)), y = x + MUL15(svf_run(&BG.lo[0], x, 0u), 127 * 258);
+                if (i > 8820) { si += (double)x * x; so += (double)y * y; }
+            }
+            g[k] = 10 * log10(so / si);
+        }
+        check("BIGGER: PUNCH lifts 40 Hz (dB)", g[0] > 4.5, g[0]);
+        check("BIGGER: PUNCH leaves 1 kHz alone (dB)", fabs(g[1]) < 1.0, g[1]);
+    }
     {   /* silence, full scale */
         int32_t j, l, r, peak = 0;
         uint32_t i;

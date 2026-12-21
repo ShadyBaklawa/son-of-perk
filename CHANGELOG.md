@@ -16,6 +16,8 @@ New
 
 Fixed
 - A ratchet on a swung step lost its last hits (SHUFFLE 15: x5 played 3 times). They now fit in what is left of the step.
+- BIGGER's PUNCH lifts the bass under about 110 Hz, as it was meant to. In 1.0 its shelf sat at about 6 kHz and lifted
+  nearly everything, so BIGGER now sounds deeper and less loud in the mids.
 - A user kit didn't keep FAT's COLOR or BIT, though it kept the rest of the master section. It does now, and RUMBLE and
   PUMP. Kits saved before load as they did.
 
