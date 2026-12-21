@@ -120,7 +120,7 @@ static void fire_step(uint32_t t)
     }
     if (X_RAT(x)) {                             /* the ratchet: the other hits spread over the step */
         k->rat_left = (uint8_t)X_RAT(x);
-        k->rat_step = Q24 / (X_RAT(x) + 1u);
+        k->rat_step = (Q24 - (k->pend_at < Q24 ? k->pend_at : 0u)) / (X_RAT(x) + 1u);   /* (a swung step: what is left of it) */
         k->rat_at = k->frac + k->rat_step;
     }
 }

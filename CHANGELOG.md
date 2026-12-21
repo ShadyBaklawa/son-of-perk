@@ -5,6 +5,20 @@ its section here at the top of its GitHub release (`tools/release_notes.py`).
 
 0.9 was the first public release. 0.1 to 0.8 were test builds, installed from the test page while it was being made.
 
+## 1.1 (not released)
+
+New
+- **RUMBLE** (FX > RUM, the last page): the techno rumble, made from V1's own hits. Three rolls on the 16ths between
+  the kicks, in time with the tempo, into a small dark reverb, filtered, driven and ducked by each kick. LENGTH and
+  TONE shape it.
+- **PUMP** (same page): each V1 hit pushes everything else down and it swells back: a sidechain.
+- Both are off in old projects and new ones. SEL + FX turns them off too.
+
+Fixed
+- A ratchet on a swung step lost its last hits (SHUFFLE 15: x5 played 3 times). They now fit in what is left of the step.
+- A user kit didn't keep FAT's COLOR or BIT, though it kept the rest of the master section. It does now, and RUMBLE and
+  PUMP. Kits saved before load as they did.
+
 ## 1.0
 
 **Installs and runs on a real FM-1, BIGGER and FAT included** (tested by ShadyBaklawa, 2026-12-20).

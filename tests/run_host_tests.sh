@@ -14,6 +14,8 @@ run "sequencer: ratchets, odds, chances, clocks, directions, the chain, locks, t
 cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/stereo_test tests/stereo_test.c
 cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/big_test tests/big_test.c -lm
 run "BIGGER and FAT: off untouched, louder and denser turned up, peaks bounded, the sides kept, silence and full scale" build/host/big_test
+cc -O2 -Wall -Wno-unused-function -Ifirmware/src -o build/host/rumble_test tests/rumble_test.c -lm
+run "RUMBLE and PUMP: off untouched, rolls on the 16ths, ducked at the kick, bounded, silent after" build/host/rumble_test
 run "stereo: PAN, the delay's PING, BIT keeping the sides apart" build/host/stereo_test
 run "the demo: patterns A-D, a knob sweep, the delay, the pages" sh tests/run_host.sh tests/scripts/demo.txt
 run "the sound tour: each voice's 9 sounds from the ALGORITHM knob" sh tests/run_host.sh tests/scripts/tour.txt

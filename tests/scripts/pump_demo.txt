@@ -1,0 +1,25 @@
+# Son of Perk 1.1: PUMP alone (the RUM page, K4). The kit DRONE, pattern A1, VOLUME 80; off for 7.5 s, 120, off, 120
+180 btndown 3
+200 btn 8
+240 btn 8
+280 btn 8
+320 btn 8
+360 btn 8
+400 btn 8
+440 btn 8
+480 btnup 3
+520 btn 2
+570 enc 0 1
+610 enc 0 1
+650 enc 0 1
+700 enc 3 -10
+740 enc 0 -1
+780 enc 0 -1
+820 enc 0 -1
+860 enc 0 -1
+1500 btn 12
+8950 enc 5 40
+13000 shot
+16450 enc 5 -40
+23950 enc 5 40
+31480 end

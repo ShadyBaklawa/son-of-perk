@@ -1,0 +1,36 @@
+# Son of Perk 1.1: the RUM page (FX, then SELECT one to the left). The kit MOTOR, pattern A1, VOLUME 80. 7.5 s (4 bars) each:
+# as it was; RUMBLE 90; + PUMP 105; TONE up to 127 (the growl); then SEL + FX, all off
+250 btndown 3
+260 btn 8
+300 btn 8
+340 btn 8
+380 btn 8
+420 btn 8
+460 btn 8
+500 btn 8
+540 btn 8
+580 btn 8
+620 btn 8
+660 btn 8
+700 btnup 3
+740 btn 2
+790 enc 0 1
+830 enc 0 1
+870 enc 0 1
+920 enc 3 -10
+1000 enc 0 -1
+1040 enc 0 -1
+1080 enc 0 -1
+1120 enc 0 -1
+1500 btn 12
+5500 shot
+8950 enc 2 30
+13030 shot
+16450 enc 5 35
+20500 shot
+23950 enc 4 21
+28000 shot
+31410 btndown 3
+31440 btn 2
+31470 btnup 3
+35250 end

@@ -148,6 +148,7 @@ such as the Reaktor ensemble Lazerbass.
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
 | BIT … MOD | see BIT below | | | |
 | FAT | FAT (0 = off, up to +30 dB of drive) | COLOR | | |
+| RUM | see RUMBLE and PUMP below | | | |
 
 <p align="center"><img src="manual/master.png" width="240" alt="The SIGNAL PATH view: five strips into BIT, DRIVE, OUT, COMP, DELAY and LFO boxes, the MOD page"> <img src="manual/delay.png" width="240" alt="The DLY page: TIME 331 ms, FDBK, RANGE LONG, TONE DARK"></p>
 
@@ -178,8 +179,26 @@ such as the Reaktor ensemble Lazerbass.
 - **SEL + FX** turns off the delay, the compressor, the drive, BIT, BIGGER and FAT at once. Press it again to bring them back.
 
 The signal flows from the voices (each with its filter, drive and pan) into the delay send; the stereo bus with the
-delay's return goes through BIT, BIGGER, FAT, the master drive and the compressor to the output. Both sides get the same
+delay's return goes through RUMBLE and PUMP, BIT, BIGGER, FAT, the master drive and the compressor to the output. Both sides get the same
 treatment; the compressor and the limiter follow the louder side.
+
+### RUMBLE and PUMP (FX, the last page)
+
+From DLY, turn **SELECT** one click left. This page makes a techno low end out of **V1's hits**, whatever V1 sounds
+like. With V1 muted it does nothing.
+
+| Page | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| RUM | RUMBLE (0 = off) | LENGTH | TONE | PUMP (0 = off) |
+
+- **RUMBLE** rolls the kick on the three 16ths after it, in time with the tempo, through a small dark reverb, a filter
+  and a drive. Each new kick ducks it, so the kick stays clean.
+- **LENGTH** is the reverb: short, separate rolls at 0, one long rumble at 127.
+- **TONE** goes from about 150 Hz (mostly felt) to about 1.2 kHz with more drive (a growl).
+- **PUMP** is a sidechain: each kick pushes the other voices, the bass and the delay down, and they swell back over
+  most of a beat.
+- The page draws one beat: the kick, the three rolls, and PUMP's curve.
+- **SEL + FX** turns both off too. RANDOM ALL and the kits leave them alone; user kits keep them.
 
 ### BIT (FX, pages 6–11)
 
