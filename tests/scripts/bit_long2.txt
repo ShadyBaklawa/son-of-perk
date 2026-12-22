@@ -10,11 +10,13 @@
 920 shot
 930 btn 12
 970 btn 2
-1010 btn 2
-1050 btn 2
+1000 btn 2
+1030 btn 2
+1060 btn 2
 1090 btn 2
-1130 btn 2
-1170 btn 2
+1120 btn 2
+1150 btn 2
+1180 btn 2
 1210 enc 5 33
 1250 enc 5 1
 1270 btn 2
@@ -34,8 +36,6 @@
 20080 btn 2
 20120 btn 2
 20160 btn 2
-20200 btn 2
-20240 btn 2
 20280 enc 2 1
 20300 shot
 30000 enc 2 -1

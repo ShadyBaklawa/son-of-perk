@@ -8,13 +8,15 @@ its section here at the top of its GitHub release (`tools/release_notes.py`).
 ## 1.1 (not released)
 
 New
-- **RUMBLE** (FX > RUM, the last page): the techno rumble, made from V1's own hits. Three rolls on the 16ths between
+- **RUMBLE** (FX > RUM, after FAT): the techno rumble, made from V1's own hits. Three rolls on the 16ths between
   the kicks, in time with the tempo, into a small dark reverb, filtered, driven and ducked by each kick. LENGTH and
   TONE shape it.
 - **PUMP** (same page): each V1 hit pushes everything else down and it swells back: a sidechain.
 - Both are off in old projects and new ones. SEL + FX turns them off too.
 
 Fixed
+- The FX pages now scroll in the order the tabs show them. FAT stood right after LFO in the tab row, but SELECT went
+  through the six BIT pages before it got there. FAT and RUM now follow LFO, and the BIT pages come last.
 - A ratchet on a swung step lost its last hits (SHUFFLE 15: x5 played 3 times). They now fit in what is left of the step.
 - BIGGER's PUNCH lifts the bass under about 110 Hz, as it was meant to. In 1.0 its shelf sat at about 6 kHz and lifted
   nearly everything, so BIGGER now sounds deeper and less loud in the mids.

@@ -7,6 +7,8 @@
 800 btn 2
 900 btn 2
 1000 btn 2
+1050 btn 2
+1100 btn 2
 1200 enc 5 100
 2000 shot
 2500 keys 0x1000

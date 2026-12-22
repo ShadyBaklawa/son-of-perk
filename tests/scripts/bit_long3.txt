@@ -7,11 +7,13 @@
 260 btnup 3
 300 btn 12
 340 btn 2
-380 btn 2
-420 btn 2
+370 btn 2
+400 btn 2
+430 btn 2
 460 btn 2
-500 btn 2
-540 btn 2
+490 btn 2
+520 btn 2
+550 btn 2
 580 enc 5 25
 620 enc 5 1
 640 btn 2
