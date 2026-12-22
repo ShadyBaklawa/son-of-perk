@@ -282,10 +282,10 @@ static const char *const L_OFFON[] = {"OFF", "ON"};
 static const char *const L_LINLOG[] = {"LIN", "LOG"};
 static const char *const L_PHASE[] = {"RESET", "FREE", "RANDOM"};
 static const char *const L_BMOD[NBM] = {"OFF", "RATE", "SHIFT", "SPREAD", "THRESH", "PRE LP", "POST LP", "MIX", "ACTIVE"};
-#define NFXPG 13u                               /* DLY MOD COMP MST LFO, then BIT BITX CLIP FILT STUT BMOD, then FAT, RUMBLE */
-#define PG_BIT 5u
-#define PG_FAT 11u
-#define PG_RUM 12u
+#define NFXPG 13u                               /* DLY MOD COMP MST LFO FAT RUMBLE, then BIT BITX CLIP FILT STUT BMOD: */
+#define PG_FAT 5u                               /* (in the order the two tab rows show them, view_signal) */
+#define PG_RUM 6u
+#define PG_BIT 7u
 static const char *const L_LLEN[7] = {"1/8 BAR", "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
 
 static uint8_t sel_trk, edit_pat, section, page[4], rec_on, rec_before, lfo_tgt, kit_sel, bank;
@@ -387,27 +387,27 @@ static pval_t knob(uint32_t k)
             if (k == 1) return pv(&P.fx[FX_LRATE], "RATE", 0, 127, F_LRATE, 0);
             if (k == 2) return pv(&P.fx[FX_LSYNC], "SYNC", 0, 1, F_LIST, L_LSYNC);
             return pv(&P.fx[FX_LLEVEL], "LEVEL", 0, 127, F_NUM, 0);
-        case 5:                                 /* BIT (the white keys: 1-8 ACTIVE, 9-16 INVERT) */
+        case PG_BIT:                            /* BIT (the white keys: 1-8 ACTIVE, 9-16 INVERT) */
             if (k == 0) return pv(&P.bx[BX_ACT], "ACTIVE", 0, 255, F_BITS, 0);
             if (k == 1) return pv(&P.bx[BX_INV], "INVERT", 0, 255, F_BITS, 0);
             if (k == 2) return pv(&P.bx[BX_SHIFT], "SHIFT", 0, 14, F_SHIFT, 0);
             return pv(&P.bx[BX_MIX], "MIX", 0, 127, F_PCT, 0);
-        case 6:
+        case PG_BIT + 1u:
             if (k == 0) return pv(&P.bx[BX_SWAP], "SWAP", 0, 1, F_LIST, L_OFFON);
             if (k == 1) return pv(&P.bx[BX_ERR], "ERROR", 0, 1, F_LIST, L_OFFON);
             if (k == 2) return pv(&P.bx[BX_SPREAD], "SPREAD", 0, 15, F_PLAIN, 0);
             return pv(&P.bx[BX_SR], "RATE", 0, 96, F_SEMI, 0);
-        case 7:
+        case PG_BIT + 2u:
             if (k == 0) return pv(&P.bx[BX_THR], "THRESH", 1, 127, F_PCT, 0);
             if (k == 1) return pv(&P.bx[BX_CLIP], "CLIPPD", 0, 127, F_SPEED, 0);
             if (k == 2) return pv(&P.bx[BX_PLUS], "++", 0, 127, F_SPEED, 0);
             return pv(&P.bx[BX_RES], "RES", 0, 127, F_NUM, 0);
-        case 8: {
+        case PG_BIT + 3u: {
             static const uint8_t I[4] = {BX_PHP, BX_PLP, BX_POLP, BX_POHP};
             static const char *const N[4] = {"PRE HP", "PRE LP", "POSTLP", "POSTHP"};
             return pv(&P.bx[I[k]], N[k], 0, 127, (k == 0u || k == 3u) ? F_HZ0 : F_HZ127, 0);
         }
-        case 9:
+        case PG_BIT + 4u:
             if (k == 0) return pv(&P.bx[BX_HOLD], "HOLD", 0, 1, F_LIST, L_OFFON);
             if (k == 1) return pv(&P.bx[BX_SIZE], "SIZE", 24, 96, F_NOTE, 0);
             if (k == 2) return pv(&P.bx[BX_SPEED], "SPEED", 0, 127, F_SPEED, 0);
@@ -977,7 +977,7 @@ static void view_signal(void)
     if (P.bx[BX_HOLD]) put_s(a, "HOLD");
     else if (!P.bx[BX_MIX]) put_s(a, "OFF");
     else { d = put_u(a, P.bx[BX_MIX] * 100u / 127u); put_s(d, "%"); }
-    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT && pg < PG_FAT);
+    sbox(110, 21, 52, "BIT", a, pg >= PG_BIT);
     cv_rect(162, 35, 8, 1, I_WHITE);
     put_u(a, P.fx[FX_MDRIVE]);
     sbox(170, 21, 48, "DRIVE", a, pg == 3u);
@@ -995,7 +995,7 @@ static void view_signal(void)
     if (pg == PG_BIT) bit_panel(); else if (pg == 3u) bigger_panel(); else if (pg == PG_FAT) fat_panel(); else if (pg == PG_RUM) rumble_panel(); else grid(GRID_Y, GRID_H, GRID_P);
     cv_rect(10, 173, 220, 1, I_DARK);
     cells(176);
-    if (pg >= PG_FAT) tabs(213, FX_TAB, 7, 5u + pg - PG_FAT); else if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 7, pg);
+    if (pg >= PG_BIT) tabs(213, BIT_TAB, 6, pg - PG_BIT); else tabs(213, FX_TAB, 7, pg);
 }
 
 static void draw_screen(void)

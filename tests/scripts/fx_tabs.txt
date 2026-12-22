@@ -1,0 +1,30 @@
+# The FX tabs: SELECT once per 200 ms through all 13 pages and round to the first (tests/perk_ui_check.sh reads the lit tab)
+200 btn 2
+400 shot
+450 enc 0 1
+600 shot
+650 enc 0 1
+800 shot
+850 enc 0 1
+1000 shot
+1050 enc 0 1
+1200 shot
+1250 enc 0 1
+1400 shot
+1450 enc 0 1
+1600 shot
+1650 enc 0 1
+1800 shot
+1850 enc 0 1
+2000 shot
+2050 enc 0 1
+2200 shot
+2250 enc 0 1
+2400 shot
+2450 enc 0 1
+2600 shot
+2650 enc 0 1
+2800 shot
+2850 enc 0 1
+3000 shot
+3200 end

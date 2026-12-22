@@ -97,3 +97,25 @@ dc = sum(a) / len(a)
 check("no DC from the bits (mean under 5 %; the plain demo: under 1 %)", abs(dc) < 1640, dc)
 sys.exit(0 if ok else 1)
 PY
+# part 4 (tests/scripts/fx_tabs.txt): SELECT through the FX pages lights the tabs one after another, none jumped over
+rm -f build/host/perk-*.png
+sh tests/run_host.sh tests/scripts/fx_tabs.txt > /dev/null
+python3 - <<'PY'
+import sys
+from PIL import Image
+ROWS = [["DLY", "MOD", "CMP", "MST", "LFO", "FAT", "RUM"], ["BIT", "X", "CLIP", "FILT", "STUT", "MOD"]]
+def left(row, i):                                       # perk.c tabs(): 8 px a letter, the lit box starts 3 px before the name
+    gap = 6 if len(row) > 6 else 10
+    w = sum(8 * len(n) + gap for n in row)
+    return 120 - (w - gap) // 2 + sum(8 * len(n) + gap for n in row[:i]) - 3
+WHERE = {left(r, i): n for r in ROWS for i, n in enumerate(r)}
+def tab(ms):                                            # -> the lit tab's name, from where its box starts
+    im = Image.open("build/host/perk-%d.png" % ms).convert("RGB")
+    lit = lambda c: c[0] > 200 and c[1] > 130 and c[2] < 120
+    x = [x for x in range(240) if all(lit(im.getpixel((2 * x, 2 * y))) for y in range(213, 229))]
+    return WHERE.get(x[0], "?") if x else "-"
+got = [tab(400 + 200 * i) for i in range(14)]
+want = ROWS[0] + ROWS[1] + ["DLY"]
+print(("ok   " if got == want else "FAIL ") + "SELECT walks the FX tabs in the order shown: 7, then BIT's 6, then round" + ("" if got == want else "  (%s)" % got))
+sys.exit(0 if got == want else 1)
+PY

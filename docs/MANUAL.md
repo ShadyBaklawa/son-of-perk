@@ -146,9 +146,9 @@ such as the Reaktor ensemble Lazerbass.
 | COMP | THRESH | AMOUNT (0 = off) | RELEASE | GAIN |
 | MASTER | DRIVE | VOLUME (64 = x1, up to x4 into a limiter) | BIGGER (0 = off) | |
 | LFO | SHAPE | RATE | SYNC (FREE / SYNC) | LEVEL |
-| BIT … MOD | see BIT below | | | |
 | FAT | FAT (0 = off, up to +30 dB of drive) | COLOR | | |
 | RUM | see RUMBLE and PUMP below | | | |
+| BIT … MOD | see BIT below | | | |
 
 <p align="center"><img src="manual/master.png" width="240" alt="The SIGNAL PATH view: five strips into BIT, DRIVE, OUT, COMP, DELAY and LFO boxes, the MOD page"> <img src="manual/delay.png" width="240" alt="The DLY page: TIME 331 ms, FDBK, RANGE LONG, TONE DARK"></p>
 
@@ -167,7 +167,7 @@ such as the Reaktor ensemble Lazerbass.
   compressor whose threshold falls and ratio rises (to about 4:1, at most 12 dB of reduction, a slow attack that
   keeps each hit's front) with make-up gain up to +9 dB, and parallel saturation (HEAT). The MST page shows the
   four as bars; GLUE is the gain reduction now. The output limiter keeps it from clipping.
-- **FAT** (its own page, after BMOD) is a fattener. FAT drives the bus up to +30 dB into a smooth saturating curve,
+- **FAT** (its own page, after LFO) is a fattener. FAT drives the bus up to +30 dB into a smooth saturating curve,
   a little lopsided as it rises (warmth), and scales it so a hit at about -2.5 dBFS comes out where it went in:
   the loud parts stay, everything quieter comes up. Low settings thicken, the middle is dense and greasy, the top
   distorts. COLOR pushes the highs above about 1.3 kHz into the curve and takes part of them back out after it:
@@ -200,7 +200,7 @@ like. With V1 muted it does nothing.
 - The page draws one beat: the kick, the three rolls, and PUMP's curve.
 - **SEL + FX** turns both off too. RANDOM ALL and the kits leave them alone; user kits keep them.
 
-### BIT (FX, pages 6–11)
+### BIT (FX, pages 8–13)
 
 A digital destroyer on the master bus, after the delay's return and before the drive. It's an original effect,
 inspired by bit-level distortion tools such as the Reaktor ensemble Bit Designer.
